@@ -21,7 +21,7 @@
   >
     <div style="position: relative; height: {canvasHeight}px; width: {canvasWidth}px;">
       {#if !hasPlaybackStarted}
-        <button on:click|stopPropagation={startAudioPlayer}
+        <button on:click={startAudioPlayer} use:ownEvents
           class="material-icons overlay-center"
           style="color: rgba(230, 230, 230, 0.8); width: {240 * scaleFactor}px; height: {240 * scaleFactor}px; z-index: 5; font-size: {15 * scaleFactor}rem;"
         >
@@ -57,8 +57,8 @@
         </ListenToDoc>
       {/each}
     </div>
-    <div class="playbar" style="width: {canvasWidth}px;">
-      <button type="button" class="play" aria-label={isPlaying ? 'Pause' : 'Play'} on:click={onPlayClick}>
+    <div class="playbar" style="width: {canvasWidth}px;" use:ownEvents>
+      <button type="button" class="play" aria-label={isPlaying ? 'Pause' : 'Play'} on:click={togglePlayPause}>
         {#if isPlaying}
           <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h3v10H2zm5 0h3v10H7z"/></svg>
         {:else}
@@ -111,7 +111,7 @@
   import ListenToDoc from '$lib/Renderless/ListenToDoc.svelte'
   import { playAudioFrom, playbackPathOf, registerPlayback } from '/src/helpers/playbackClock.js'
   import CommentsPanelButton from '$lib/DoodleVideo/CommentsPanelButton.svelte'
-  import { eventPassedThrough } from '/src/helpers/eventPath.js'
+  import { ownEvents } from '/src/helpers/actions.js'
 
   export let propToDeleteVideo = false
   export let audioDownloadURL
@@ -171,11 +171,8 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
   }
 
-  function onPlayClick (event) { event.stopPropagation(); togglePlayPause() }
-  function onSurfaceClick (event) {
-    // composedPath, not target.closest: the transcript toggle swaps its icon on click,
-    // detaching event.target before this ancestor listener runs.
-    if (eventPassedThrough(event, '.playbar')) return
+  // Controls placed on the board own their events (use:ownEvents), so this only sees clicks on the board itself.
+  function onSurfaceClick () {
     if (!hasPlaybackStarted) {
       startAudioPlayer()
       return
@@ -184,9 +181,8 @@
   }
   function onSurfaceKeydown (event) {
     if (event.key !== 'Enter' && event.key !== ' ') return
-    if (eventPassedThrough(event, '.playbar')) return
     event.preventDefault()
-    onSurfaceClick(event)
+    onSurfaceClick()
   }
   function onSeek (event) {
     const next = Number(event.currentTarget.value)

@@ -111,6 +111,7 @@
   import ListenToDoc from '$lib/Renderless/ListenToDoc.svelte'
   import { playAudioFrom, playbackPathOf, registerPlayback } from '/src/helpers/playbackClock.js'
   import CommentsPanelButton from '$lib/DoodleVideo/CommentsPanelButton.svelte'
+  import { eventPassedThrough } from '/src/helpers/eventPath.js'
 
   export let propToDeleteVideo = false
   export let audioDownloadURL
@@ -172,7 +173,9 @@
 
   function onPlayClick (event) { event.stopPropagation(); togglePlayPause() }
   function onSurfaceClick (event) {
-    if (event.target?.closest?.('.playbar')) return
+    // composedPath, not target.closest: the transcript toggle swaps its icon on click,
+    // detaching event.target before this ancestor listener runs.
+    if (eventPassedThrough(event, '.playbar')) return
     if (!hasPlaybackStarted) {
       startAudioPlayer()
       return
@@ -181,8 +184,9 @@
   }
   function onSurfaceKeydown (event) {
     if (event.key !== 'Enter' && event.key !== ' ') return
+    if (eventPassedThrough(event, '.playbar')) return
     event.preventDefault()
-    onSurfaceClick()
+    onSurfaceClick(event)
   }
   function onSeek (event) {
     const next = Number(event.currentTarget.value)

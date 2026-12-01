@@ -183,7 +183,7 @@
     serversForMenu, recentServersForMenu, pushRecentVisitedServerID,
     serverIsPublic, viewerCanTogglePrivacy
   } from './serverMenu.js'
-  import { homepageServerPath } from '/src/helpers/visitorEntry.js'
+  import { defaultRoomPathForServer, homepageServerPath, isBareServerPath } from '/src/helpers/visitorEntry.js'
   import { getRandomID } from '/src/helpers/utility.js'
   import { onDestroy, onMount } from 'svelte'
 
@@ -203,6 +203,7 @@
   let allServers = [], creating = false, newServerPopup
   let classDoc = null, unsubFuncs = [], rooms = [], lastClassID = ''
   let roomsListenToken = 0
+  let roomsLoadedFor = ''
   let ancestorRoomIds = new Set()
   /** Locked at open so iPad keyboard cannot crush the menu via vh resize. */
   let serverMenuMaxH = 'min(70vh, 36rem)'
@@ -230,6 +231,8 @@
   $: nameQ = $drawerNameQuery.trim()
   $: roomHits = nameQ ? fuzzyFilter(rooms, nameQ, r => r.name) : []
   $: rootRooms = rooms.filter(room => room.parentRoomID === '')
+  // Visiting /[class] enters the topmost room once that server's rooms have loaded.
+  $: enterTopmostRoomIfBareServer(classID, roomID, $page.url.pathname, roomsLoadedFor, rooms)
   $: {
     const nextAncestors = ancestorIdsForRoom(rooms, roomID)
     if (!sameIdSet(ancestorRoomIds, nextAncestors)) ancestorRoomIds = nextAncestors
@@ -337,16 +340,26 @@
     } finally { creating = false }
   }
 
+  function enterTopmostRoomIfBareServer (classID, roomID, pathname, loadedFor, rooms) {
+    if (floating || !classID || roomID || loadedFor !== classID) return
+    if (!isBareServerPath(pathname, classID)) return
+    const path = defaultRoomPathForServer(classID, rooms)
+    if (path) goto(path, { replaceState: true, noScroll: true })
+  }
+
   async function initializeRooms (cid) {
     if (!cid) return
     const token = ++roomsListenToken
     unsubDbListeners()
+    rooms = []
+    roomsLoadedFor = ''
     // Listen first so nested deep-links get rooms even if membership write fails/hangs.
     unsubFuncs.push(onSnapshot(
       query(collection(getFirestore(), `classes/${cid}/rooms`), orderBy('classServerOrder', 'asc')),
       (snapshot) => {
         if (token !== roomsListenToken) return
         rooms = snapshot.docs.map(d => ({ id: d.id, path: d.ref.path, ...d.data() }))
+        roomsLoadedFor = cid
       }
     ))
     try {

@@ -1,1 +1,1 @@
-<!-- No room selected: drawer stays; main stays empty. -->
+<!-- No room in the URL yet. Drawer enters the topmost room if one exists. -->

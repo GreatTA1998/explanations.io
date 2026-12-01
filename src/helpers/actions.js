@@ -34,3 +34,21 @@ export function lazyCallable (node, callback) {
   
   observer.observe(node)
 }
+
+// Events that start inside `node` stop at `node`: listeners on its descendants
+// (and on node itself) still run, but ancestors never see them. Use on controls
+// that sit on top of a clickable surface (e.g. a video board that plays/pauses
+// on click) so neither side has to know about the other.
+export const OWNED_EVENTS = ['click', 'keydown']
+
+export function ownEvents (node, events = OWNED_EVENTS) {
+  const stop = (event) => event.stopPropagation()
+  let current = events
+  const add = () => current.forEach(type => node.addEventListener(type, stop))
+  const remove = () => current.forEach(type => node.removeEventListener(type, stop))
+  add()
+  return {
+    update (next = OWNED_EVENTS) { remove(); current = next; add() },
+    destroy: remove
+  }
+}

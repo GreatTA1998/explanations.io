@@ -5,7 +5,7 @@
   aria-label="Transcript"
 >
   {#if paragraphs.length === 0}
-    <p class="transcript-status">{problem || 'No transcript yet.'}</p>
+    <TranscriptStatus kind={display.kind} message={display.message} retry={display.retry} on:retry={() => retryTranscript(videoDoc)} />
   {:else}
     <div class="transcript-doc" use:trackDoc>
       {#each paragraphs as paragraph (paragraph.id)}
@@ -33,20 +33,27 @@
 </div>
 
 <script>
-  import { onDestroy } from 'svelte'
-  import { readCachedTranscript, readTranscriptProblem, transcriptProblems } from '/src/helpers/transcript.js'
+  import { onDestroy, onMount } from 'svelte'
+  import TranscriptStatus from '$lib/DoodleVideo/TranscriptStatus.svelte'
+  import { localTranscripts, retryTranscript } from '/src/helpers/transcript.js'
+  import { audioKeyOf, transcriptDisplay } from '/src/helpers/transcriptStatus.js'
+  import { user } from '/src/store.js'
   import { buildTranscriptDocument, progressInWord, sentenceAtTime, wordAtTime } from '/src/helpers/transcriptDocument.js'
   import { playbackAudio, playbackPathOf, playPlayback, seekPlayback } from '/src/helpers/playbackClock.js'
 
   export let videoDoc
 
+  let now = Date.now()
+  let clockOfNow = 0
+  onMount(() => { clockOfNow = setInterval(() => { now = Date.now() }, 15_000) }) // lets a stuck "Transcribing…" turn into Retry
   let time = 0, duration = 0, playing = false, hovering = false
   let docEl = null, revealedId = null, clockFrame = 0
   const wordNodes = {}
 
   $: path = playbackPathOf(videoDoc)
-  $: segments = readCachedTranscript(videoDoc) || []
-  $: problem = readTranscriptProblem(videoDoc, $transcriptProblems)
+  $: isOwner = Boolean($user?.uid) && videoDoc?.creatorUID === $user.uid
+  $: display = transcriptDisplay(videoDoc, { local: $localTranscripts[audioKeyOf(videoDoc)], isOwner, now })
+  $: segments = display.segments
   $: documentModel = buildTranscriptDocument(segments, duration)
   $: words = documentModel.words
   $: paragraphs = documentModel.paragraphs
@@ -131,12 +138,11 @@
     pressWord(word, event)
   }
 
-  onDestroy(stopClock)
+  onDestroy(() => { stopClock(); clearInterval(clockOfNow) })
 </script>
 
 <style>
   .transcript-panel { display: flex; flex-direction: column; min-height: 0; padding: 4px 2px 8px; color: inherit; }
-  .transcript-status { margin: 8px 12px; font-size: 1rem; line-height: 1.65; color: inherit; }
   .transcript-doc {
     position: relative; overflow-y: auto; padding: 10px 14px 20px; text-align: left; touch-action: pan-y;
     -webkit-user-select: none; user-select: none;

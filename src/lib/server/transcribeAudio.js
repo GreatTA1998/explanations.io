@@ -6,9 +6,10 @@ export const MAX_UPLOAD_BYTES = 24_000_000
 export const STORAGE_BUCKET = 'feynman-mvp.appspot.com'
 export const MESSAGES = {
   tooLong: 'This recording is longer than 30 minutes, so it was not transcribed.',
-  tooLarge: 'This recording is too large to be 30 minutes or less, so it was not transcribed.',
+  tooLarge: 'This recording is too large to transcribe (over 30 minutes of audio).',
   unknown: 'Could not tell how long this recording is, so it was not transcribed.',
-  unreadable: 'Could not read this recording.', unsplittable: 'This recording is not a WAV file and is too large to send for transcription.',
+  unreadable: 'Could not read this recording.', unsplittable: 'This recording is over 24 MB, which is too large to transcribe.',
+  timedOut: 'Transcription took too long, so it was stopped. Try again.',
   failed: 'Could not transcribe this recording.', empty: 'No speech was found in this recording.',
   unconfigured: 'Transcription is not configured on this server.'
 }

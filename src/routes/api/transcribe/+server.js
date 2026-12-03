@@ -2,12 +2,19 @@ import { env } from '$env/dynamic/private'
 import {
   MESSAGES, MODEL_ID, SafeTranscriptError, isBoardPath, transcribeStoredAudio
 } from '$lib/server/transcribeAudio.js'
+import { FUNCTION_MAX_SECONDS, buildTranscriptRecord, transcriptGate } from '../../../helpers/transcriptStatus.js'
 
-export const config = { maxDuration: 60, split: true }
+// Needs @sveltejs/adapter-vercel >= 2 (1.x ignores route config). Keep in sync with FUNCTION_MAX_SECONDS.
+export const config = { maxDuration: 300, split: true }
+
+// Give up a little before Vercel would kill us, so the doc says "failed" instead of staying "transcribing".
+const DEADLINE_MS = (FUNCTION_MAX_SECONDS - 20) * 1000
+// Retrying cannot fix these.
+const PERMANENT = new Set([MESSAGES.tooLong, MESSAGES.tooLarge, MESSAGES.unknown, MESSAGES.unsplittable, MESSAGES.empty])
 
 const PROJECT = 'feynman-mvp'
 const API_KEY = 'AIzaSyB7XsbhYEd_4DQigc_hfnmdpcwlvzugPOw'
-const VERSION = 2, RATE_WINDOW_MS = 60_000, RATE_MAX = 6
+const RATE_WINDOW_MS = 60_000, RATE_MAX = 6
 const rateHits = new Map()
 const fsUrl = (path, extra = '') =>
   `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/${path.split('/').map(encodeURIComponent).join('/')}?${extra}key=${API_KEY}`
@@ -38,15 +45,31 @@ export async function POST ({ request }) {
   const board = await readBoard(path, token)
   if (!board || board.creatorUID !== uid || board.audioDownloadURL !== audioDownloadURL) return json(403, { error: MESSAGES.failed })
 
+  const gate = transcriptGate(board.transcript, audioKey)
+  if (gate === 'done') return json(200, { done: true, saved: true })
+  if (gate === 'busy') return json(200, { busy: true, saved: true })
+
+  await persist(path, token, buildTranscriptRecord({ status: 'transcribing', audioKey }))
   try {
-    const result = await transcribeStoredAudio({ url: audioDownloadURL, apiKey })
-    const saved = await persist(path, audioKey, token, result)
+    const result = await withDeadline(transcribeStoredAudio({ url: audioDownloadURL, apiKey }), DEADLINE_MS)
+    const saved = await persist(path, token, recordOf(audioKey, result))
     return json(200, result.error ? { error: result.error, saved } : { segments: result.segments, saved })
   } catch (err) {
     const message = err instanceof SafeTranscriptError ? err.message : MESSAGES.failed
     if (!(err instanceof SafeTranscriptError)) console.error('transcription failed')
-    return json(200, { error: message, saved: await persist(path, audioKey, token, { error: message, segments: [] }) })
+    return json(200, { error: message, saved: await persist(path, token, recordOf(audioKey, { error: message })) })
   }
+}
+
+function recordOf (audioKey, result) {
+  if (result.error) return buildTranscriptRecord({ status: 'failed', audioKey, error: result.error, retryable: !PERMANENT.has(result.error) })
+  return buildTranscriptRecord({ status: 'done', audioKey, segments: result.segments, extra: { engine: 'openai', model: MODEL_ID } })
+}
+
+function withDeadline (promise, ms) {
+  let timer
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new SafeTranscriptError(MESSAGES.timedOut)), ms) })
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer))
 }
 
 function rateOk (uid) {
@@ -60,7 +83,12 @@ async function readBoard (path, token) {
     const response = await fetch(fsUrl(path), { headers: { authorization: `Bearer ${token}` } })
     if (!response.ok) return null
     const f = (await response.json())?.fields || {}
-    return { creatorUID: f.creatorUID?.stringValue || '', audioDownloadURL: f.audioDownloadURL?.stringValue || '' }
+    const t = f.transcript?.mapValue?.fields || {}
+    const transcript = f.transcript?.mapValue ? {
+      v: Number(t.v?.integerValue), status: t.status?.stringValue, complete: t.complete?.booleanValue === true,
+      audioKey: t.audioKey?.stringValue, startedAt: t.startedAt?.stringValue, createdAt: t.createdAt?.stringValue
+    } : null
+    return { creatorUID: f.creatorUID?.stringValue || '', audioDownloadURL: f.audioDownloadURL?.stringValue || '', transcript }
   } catch { return null }
 }
 
@@ -85,16 +113,12 @@ async function firebaseUid (token) {
   } catch { return '' }
 }
 
-async function persist (path, audioKey, token, result) {
+async function persist (path, token, record) {
   if (!token || !isBoardPath(path)) return false
-  const createdAt = new Date().toISOString()
-  const body = result.error
-    ? { v: VERSION, complete: false, error: result.error, audioKey, createdAt }
-    : { v: VERSION, complete: true, engine: 'openai', model: MODEL_ID, audioKey, segments: result.segments, createdAt }
   try {
     const response = await fetch(fsUrl(path, 'updateMask.fieldPaths=transcript&'), {
       method: 'PATCH', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ fields: { transcript: fsVal(body) } })
+      body: JSON.stringify({ fields: { transcript: fsVal(record) } })
     })
     return response.ok
   } catch { return false }

@@ -5,26 +5,25 @@
   export let video
   export let classID = ''
 
-  let isSharingVideo = false
+  let preparing = false
+  let preparedFile = null
+  let preparedForUrl = ''
   let copied = false
   let copiedTimer
+  let prepareGen = 0
   const uid = Math.random().toString(36).slice(2, 9)
   const popoverId = `video-share-${uid}`
   const anchorName = `--video-share-btn-${uid}`
   const dispatch = createEventDispatcher()
-
+  const canShareUrl = typeof navigator !== 'undefined' && !!navigator.share
+  $: readyFile = preparedFile && preparedForUrl === video?.webmDownloadURL ? preparedFile : null
   function downloadName () {
     return video?.title || video?.description || 'video'
   }
 
-  function resolvedClassID () {
-    const fromPath = video && typeof video.path === 'string' ? video.path.split('/')[1] : ''
-    return classID || fromPath
-  }
-
   function standaloneVideoUrl () {
     const id = video && video.id
-    const cid = resolvedClassID()
+    const cid = classID || (video && typeof video.path === 'string' ? video.path.split('/')[1] : '')
     if (!cid || !id) return typeof window !== 'undefined' ? window.location.href : ''
     return `${window.location.origin}/video/${cid}:${id}`
   }
@@ -33,23 +32,31 @@
     document.getElementById(popoverId)?.hidePopover?.()
   }
 
-  async function handleShareLink () {
-    const url = standaloneVideoUrl()
-    const title = downloadName()
-    closePopover()
+  async function prepareShareFile () {
+    const url = video?.webmDownloadURL
+    if (!url || preparing || !isWidelyPlayableVideo(video) || (preparedFile && preparedForUrl === url)) return
+    const gen = ++prepareGen
+    preparing = true
     try {
-      if (navigator.share) {
-        await navigator.share({ title, url })
-        return
-      }
+      const response = await fetch(url)
+      if (!response.ok) throw new Error(`Could not download the video (${response.status})`)
+      const blob = await response.blob()
+      if (gen !== prepareGen) return
+      preparedFile = new File([blob], `${downloadName()}.mp4`, { type: 'video/mp4' })
+      preparedForUrl = url
+    } catch (error) {
+      if (gen === prepareGen) console.error('Failed to prepare video for share:', error)
+    } finally {
+      if (gen === prepareGen) preparing = false
+    }
+  }
+
+  async function shareUrl () {
+    try {
+      await navigator.share({ title: downloadName(), url: standaloneVideoUrl() })
+      closePopover()
     } catch (error) {
       if (error && error.name === 'AbortError') return
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      alert(`Link copied:\n${url}`)
-    } catch (error) {
-      alert(url)
     }
   }
 
@@ -65,12 +72,8 @@
     }
   }
 
-  async function handleShareVideo () {
-    closePopover()
-    if (!video?.webmDownloadURL) {
-      alert('This video has no file yet.')
-      return
-    }
+  function handleShareVideo () {
+    if (!video?.webmDownloadURL) { alert('This video has no file yet.'); return }
     if (!isWidelyPlayableVideo(video)) {
       alert([
         'This video is not a widely playable MP4.',
@@ -80,76 +83,65 @@
       return
     }
 
-    isSharingVideo = true
-    try {
-      const response = await fetch(video.webmDownloadURL)
+    const filename = `${downloadName()}.mp4`
+    const file = readyFile
+    if (file && navigator.canShare?.({ files: [file] })) {
+      // Must call share in the click stack so user-activation remains valid.
+      navigator.share({ files: [file], title: downloadName() }).then(closePopover).catch((error) => {
+        if (error && error.name === 'AbortError') return
+        console.error('Failed to share video:', error)
+        alert(`Could not share the video. ${error.message || ''}`.trim())
+      })
+      return
+    }
+
+    const load = file ? Promise.resolve(file) : fetch(video.webmDownloadURL).then(async (response) => {
       if (!response.ok) throw new Error(`Could not download the video (${response.status})`)
-      const blob = await response.blob()
-      const filename = `${downloadName()}.mp4`
-      const file = new File([blob], filename, { type: 'video/mp4' })
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: downloadName() })
-      } else {
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = filename
-        document.body.appendChild(link)
-        link.click()
-        link.remove()
-        URL.revokeObjectURL(url)
-      }
-    } catch (error) {
-      if (error && error.name === 'AbortError') return
+      return response.blob()
+    })
+    load.then((blob) => {
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = filename
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+      closePopover()
+    }).catch((error) => {
       console.error('Failed to share video:', error)
       alert(`Could not share the video. ${error.message || ''}`.trim())
-    } finally {
-      isSharingVideo = false
-    }
+    })
   }
 
   function handleDownloadClick () {
-    closePopover()
     dispatch('export-video')
+    closePopover()
   }
 
   onDestroy(() => clearTimeout(copiedTimer))
 </script>
 
 <div class="share-anchor">
-  <button
-    type="button"
-    class="share-button"
-    style:anchor-name={anchorName}
-    popovertarget={popoverId}
-    aria-label="Share"
-  >
+  <button type="button" class="share-button" style:anchor-name={anchorName} popovertarget={popoverId} aria-label="Share">
     <span class="material-symbols-outlined share-button-icon">share</span>
   </button>
 
   <div
-    popover="auto"
-    id={popoverId}
-    class="share-panel"
+    popover="auto" id={popoverId} class="share-panel" role="dialog" aria-label="Share"
     style:position-anchor={anchorName}
     style:position-area="block-end span-inline-end"
     style:position-try-fallbacks="flip-block, flip-inline, flip-inline flip-block"
-    role="dialog"
-    aria-label="Share"
+    on:toggle={(e) => { if (e.newState === 'open') prepareShareFile() }}
   >
-    <button type="button" class="share-action" on:click={handleShareLink}>
-      <span class="material-icons">link</span>
-      Share link
-    </button>
-
     {#if video?.webmDownloadURL}
       {#if isWidelyPlayableVideo(video)}
-        <button type="button" class="share-action" on:click={handleShareVideo} disabled={isSharingVideo}>
+        <button type="button" class="share-action" on:click={handleShareVideo} disabled={preparing && !readyFile}>
           <span class="material-icons">share</span>
-          {isSharingVideo ? 'Preparing…' : 'Share video'}
+          {preparing && !readyFile ? 'Preparing…' : 'Share'}
         </button>
       {/if}
-
       <button type="button" class="share-action" on:click={handleDownloadClick}>
         <span class="material-icons">download</span>
         Download
@@ -158,9 +150,10 @@
 
     <div class="share-footer">
       <span class="share-url" title={standaloneVideoUrl()}>{standaloneVideoUrl()}</span>
-      <button type="button" class="copy-link" on:click={copyVideoLink}>
-        {copied ? 'Copied' : 'Copy'}
-      </button>
+      {#if canShareUrl}
+        <button type="button" class="copy-link" on:click={shareUrl} aria-label="Share link">Link</button>
+      {/if}
+      <button type="button" class="copy-link" on:click={copyVideoLink}>{copied ? 'Copied' : 'Copy'}</button>
     </div>
   </div>
 </div>

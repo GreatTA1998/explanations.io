@@ -146,6 +146,8 @@
         <span class="material-icons">download</span>
         Download
       </button>
+    {:else}
+      <div class="share-action" style="opacity:0.6">Video file not available</div>
     {/if}
 
     <div class="share-footer">

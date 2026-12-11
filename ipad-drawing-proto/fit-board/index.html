@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <title>Fit board · prototype</title>
+  <style>
+    :root {
+      --bg: #0e1218;
+      --shell: #161d27;
+      --fg: #eef3f8;
+      --muted: #93a3b5;
+      --accent: #4aa3f0;
+      --board: #1c2836;
+      --letterbox: #070a0e;
+      --drawer: #121820;
+      --line: rgba(255, 255, 255, 0.1);
+      --top-h: 48px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #app {
+      display: grid;
+      grid-template-rows: var(--top-h) 1fr;
+      height: 100%;
+      height: 100dvh;
+    }
+    header.topbar {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0 0.75rem;
+      background: var(--shell);
+      border-bottom: 1px solid var(--line);
+      z-index: 3;
+    }
+    header.topbar a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.85rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.3rem 0.55rem;
+    }
+    header.topbar h1 {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+      flex: 1;
+    }
+    header.topbar .meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    #body {
+      display: grid;
+      grid-template-columns: var(--drawer-w, 280px) 1fr;
+      min-height: 0;
+      transition: grid-template-columns 0.18s ease;
+    }
+    #body.drawer-off {
+      grid-template-columns: 0 1fr;
+    }
+    aside.drawer {
+      background: var(--drawer);
+      border-right: 1px solid var(--line);
+      overflow: hidden;
+      position: relative;
+      min-width: 0;
+    }
+    #body.drawer-off aside.drawer {
+      border-right: none;
+      pointer-events: none;
+    }
+    .drawer-inner {
+      width: max(var(--drawer-w, 280px), 160px);
+      padding: 0.75rem;
+      height: 100%;
+      overflow: auto;
+      touch-action: manipulation;
+    }
+    .drawer-inner h2 {
+      margin: 0 0 0.5rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .fake-list {
+      display: grid;
+      gap: 0.4rem;
+    }
+    .fake-list div {
+      background: #1a222c;
+      border-radius: 8px;
+      height: 2.2rem;
+      border: 1px solid var(--line);
+    }
+    .resize-handle {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 8px;
+      height: 100%;
+      cursor: col-resize;
+      touch-action: none;
+      background: transparent;
+    }
+    .resize-handle:hover, .resize-handle:active {
+      background: rgba(74, 163, 240, 0.25);
+    }
+    #slot {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      background: var(--letterbox);
+      display: grid;
+      place-items: stretch;
+      overflow: hidden;
+    }
+    #slot.show-bars {
+      /* letterbox color already visible around board */
+    }
+    #slot.hide-bars {
+      background: var(--board);
+    }
+    #board-wrap {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+    }
+    #board {
+      position: relative;
+      background: var(--board);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.06);
+      touch-action: none;
+      /* sized by JS via contain fit */
+    }
+    #board canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    #board .label {
+      position: absolute;
+      left: 8px;
+      top: 6px;
+      font-size: 0.65rem;
+      color: rgba(255,255,255,0.35);
+      pointer-events: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    #controls {
+      position: fixed;
+      z-index: 8;
+      left: 0.6rem;
+      bottom: 0.6rem;
+      bottom: max(0.6rem, env(safe-area-inset-bottom));
+      width: min(19rem, calc(100vw - 1.2rem));
+      background: rgba(18, 24, 32, 0.94);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.7rem 0.8rem;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      touch-action: manipulation;
+      font-size: 0.8rem;
+    }
+    #controls h2 {
+      margin: 0 0 0.45rem;
+      font-size: 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    #controls h2 button {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 0.15rem 0.45rem;
+      cursor: pointer;
+      font-size: 0.7rem;
+    }
+    #controls.collapsed .body { display: none; }
+    .body { display: grid; gap: 0.4rem; }
+    label.tog {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      cursor: pointer;
+    }
+    label.tog input { accent-color: var(--accent); }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .row button, .actions button {
+      background: #243040;
+      color: var(--fg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.35rem 0.55rem;
+      cursor: pointer;
+      font-size: 0.75rem;
+    }
+    .row button.active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .actions { display: flex; gap: 0.35rem; margin-top: 0.2rem; }
+    #readout {
+      margin-top: 0.45rem;
+      padding-top: 0.45rem;
+      border-top: 1px solid var(--line);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.68rem;
+      color: #5dcea6;
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <a href="../">← Prototypes</a>
+      <h1>Fit board</h1>
+      <span class="meta" id="topMeta">—</span>
+    </header>
+    <div id="body">
+      <aside class="drawer" id="drawer">
+        <div class="drawer-inner">
+          <h2>Side drawer</h2>
+          <div class="fake-list" aria-hidden="true">
+            <div></div><div></div><div></div><div></div><div></div>
+          </div>
+          <p style="color:var(--muted);font-size:0.75rem;line-height:1.4;margin:0.75rem 0 0">
+            Simulated transcript / tools column. Drag the right edge to resize.
+          </p>
+        </div>
+        <div class="resize-handle" id="drawerResize" title="Resize drawer"></div>
+      </aside>
+      <div id="slot" class="show-bars">
+        <div id="board-wrap">
+          <div id="board">
+            <canvas id="c"></canvas>
+            <div class="label" id="boardLabel">1200 × 900</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside id="controls">
+    <h2>
+      Layout / aspect
+      <button type="button" id="btnCollapse">Hide</button>
+    </h2>
+    <div class="body">
+      <label class="tog"><input type="checkbox" id="optDrawer" checked /> Drawer visible</label>
+      <label class="tog"><input type="checkbox" id="optBars" checked /> Show letterbox bars</label>
+      <div class="row" role="group" aria-label="Board aspect">
+        <button type="button" class="active" data-aspect="4:3">4:3</button>
+        <button type="button" data-aspect="16:10">16:10</button>
+        <button type="button" data-aspect="fill">Fill slot</button>
+      </div>
+      <div class="actions">
+        <button type="button" id="btnClear">Clear</button>
+        <button type="button" id="btnUndo">Undo</button>
+      </div>
+      <div id="readout">—</div>
+    </div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>

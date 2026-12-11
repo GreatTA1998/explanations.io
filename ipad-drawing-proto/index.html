@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <title>iPad drawing prototypes</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --fg: #e8eef4;
+      --muted: #8b9aab;
+      --accent: #3d9cf0;
+      --card: #1a222c;
+      --line: #2a3542;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #1e3a5f 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #1a3d36 0%, transparent 50%),
+        var(--bg);
+      color: var(--fg);
+    }
+    main {
+      max-width: 42rem;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 3rem;
+    }
+    h1 {
+      font-size: clamp(1.75rem, 5vw, 2.4rem);
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      margin: 0 0 0.5rem;
+    }
+    .lede {
+      color: var(--muted);
+      line-height: 1.5;
+      margin: 0 0 2rem;
+      font-size: 1.05rem;
+    }
+    .links {
+      display: grid;
+      gap: 1rem;
+    }
+    a.card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1.25rem 1.35rem;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    a.card:hover, a.card:focus-visible {
+      border-color: var(--accent);
+      outline: none;
+      transform: translateY(-1px);
+    }
+    a.card h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1.25rem;
+      color: var(--accent);
+    }
+    a.card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: 0.95rem;
+    }
+    .note {
+      margin-top: 2rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>iPad drawing prototypes</h1>
+    <p class="lede">
+      Two standalone sandboxes for Apple Pencil / board sizing A/B on iPad Safari.
+      No auth, no backend — open a prototype and flip the on-screen toggles.
+    </p>
+    <div class="links">
+      <a class="card" href="pencil/">
+        <h2>1 · Pencil canvas</h2>
+        <p>
+          Full-screen Pointer Events ink: coalesced / predicted points, Scribble-safe
+          touchmove, pencil-only vs finger, DPR buffer, smoothing &amp; pressure width.
+        </p>
+      </a>
+      <a class="card" href="fit-board/">
+        <h2>2 · Fit board</h2>
+        <p>
+          Logical board (4:3 / 16:10 / fill-slot) CSS-contained in a full slot with
+          drawer + top bar. Strokes in logical coords; ResizeObserver re-renders crisply.
+        </p>
+      </a>
+    </div>
+    <p class="note">
+      Tip: on iPad, add to Home Screen for distraction-free testing. Pinch/zoom of the
+      page is blocked on both prototypes.
+    </p>
+  </main>
+</body>
+</html>

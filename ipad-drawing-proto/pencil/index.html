@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <title>Pencil canvas · prototype</title>
+  <style>
+    :root {
+      --panel: rgba(18, 24, 32, 0.92);
+      --fg: #eef3f8;
+      --muted: #9aabbc;
+      --accent: #4aa3f0;
+      --line: rgba(255, 255, 255, 0.12);
+      --ok: #5dcea6;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      background: #111820;
+      color: var(--fg);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #stage {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+    canvas#ink {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+      background:
+        linear-gradient(180deg, #1a2430 0%, #121820 100%);
+    }
+    .top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.55rem 0.75rem;
+      padding-top: max(0.55rem, env(safe-area-inset-top));
+      background: linear-gradient(180deg, rgba(10, 14, 20, 0.95), transparent);
+      pointer-events: none;
+    }
+    .top a, .top button.ghost {
+      pointer-events: auto;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.85rem;
+      background: none;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.35rem 0.65rem;
+      cursor: pointer;
+    }
+    .top h1 {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+      flex: 1;
+    }
+    #panel {
+      position: fixed;
+      z-index: 6;
+      right: 0.6rem;
+      bottom: 0.6rem;
+      bottom: max(0.6rem, env(safe-area-inset-bottom));
+      width: min(20rem, calc(100vw - 1.2rem));
+      max-height: min(70vh, 28rem);
+      overflow: auto;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.7rem 0.8rem 0.85rem;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      touch-action: manipulation;
+      font-size: 0.8rem;
+    }
+    #panel.collapsed .opts { display: none; }
+    #panel h2 {
+      margin: 0;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    #panel h2 button {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 0.15rem 0.45rem;
+      cursor: pointer;
+      font-size: 0.7rem;
+    }
+    .opts { margin-top: 0.55rem; display: grid; gap: 0.35rem; }
+    label.tog {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      color: var(--fg);
+      cursor: pointer;
+    }
+    label.tog input { accent-color: var(--accent); width: 1rem; height: 1rem; }
+    label.tog span.hint {
+      color: var(--muted);
+      font-size: 0.7rem;
+      margin-left: auto;
+    }
+    #readout {
+      margin-top: 0.65rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid var(--line);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+      color: var(--ok);
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .actions {
+      display: flex;
+      gap: 0.4rem;
+      margin-top: 0.55rem;
+    }
+    .actions button {
+      flex: 1;
+      background: #243040;
+      color: var(--fg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.4rem;
+      cursor: pointer;
+      font-size: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <a href="../">← Prototypes</a>
+    <h1>Pencil canvas</h1>
+    <button class="ghost" type="button" id="btnClearTop">Clear</button>
+  </div>
+  <div id="stage">
+    <canvas id="ink"></canvas>
+  </div>
+  <aside id="panel">
+    <h2>
+      Techniques
+      <button type="button" id="btnCollapse" aria-expanded="true">Hide</button>
+    </h2>
+    <div class="opts">
+      <label class="tog"><input type="checkbox" id="optTouchAction" checked /> <span>touch-action: none</span></label>
+      <label class="tog"><input type="checkbox" id="optScribble" checked /> <span>Scribble-safe touchmove PD</span></label>
+      <label class="tog"><input type="checkbox" id="optPencilOnly" checked /> <span>Pencil only (reject finger)</span></label>
+      <label class="tog"><input type="checkbox" id="optCoalesced" checked /> <span>getCoalescedEvents</span> <span class="hint" id="coalAvail"></span></label>
+      <label class="tog"><input type="checkbox" id="optPredicted" /> <span>getPredictedEvents (preview)</span> <span class="hint" id="predAvail"></span></label>
+      <label class="tog"><input type="checkbox" id="optDpr" checked /> <span>devicePixelRatio buffer</span></label>
+      <label class="tog"><input type="checkbox" id="optPressure" /> <span>Pressure → width</span></label>
+      <label class="tog"><input type="checkbox" id="optSmooth" /> <span>Quadratic smoothing</span></label>
+      <label class="tog"><input type="checkbox" id="optFreehand" /> <span>Freehand-style outline</span></label>
+      <div class="actions">
+        <button type="button" id="btnClear">Clear strokes</button>
+        <button type="button" id="btnUndo">Undo</button>
+      </div>
+    </div>
+    <div id="readout">pointerType: —\npressure: —\nevents/frame: 0\nactive: idle</div>
+  </aside>
+  <script src="app.js"></script>
+</body>
+</html>

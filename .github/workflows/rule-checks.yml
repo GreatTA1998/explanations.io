@@ -1,0 +1,42 @@
+name: rule-checks
+
+on:
+  pull_request:
+  push:
+    branches: [beta, main]
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - name: Product rules (report-only)
+        env:
+          NETLOC_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          base="origin/${{ github.base_ref || github.ref_name }}"
+          git fetch origin "${{ github.base_ref || github.ref_name }}" --depth=1 || true
+          python3 scripts/check-rules.py --report --base "$base" | tee rule-checks.txt
+          {
+            echo "## Rule checks (report-only)"
+            echo '```'
+            cat rule-checks.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build (report-only)
+        run: npm run build
+        continue-on-error: true

@@ -1,3 +1,4 @@
 {
-  "base": "origin/beta"
+  "base": "origin/beta",
+  "tooling": ["scripts/**", ".github/**"]
 }

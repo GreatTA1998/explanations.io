@@ -6,7 +6,8 @@
     "build": "vite build",
     "package": "svelte-kit package",
     "preview": "vite preview",
-    "prepare": "smui-theme compile static/smui.css -i src/theme"
+    "prepare": "smui-theme compile static/smui.css -i src/theme",
+    "check:rules": "python3 scripts/check-rules.py"
   },
   "devDependencies": {
     "@material/elevation": "^13.0.0",

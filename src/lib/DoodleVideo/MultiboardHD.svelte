@@ -21,12 +21,7 @@
   >
     <div style="position: relative; height: {canvasHeight}px; width: {canvasWidth}px;">
       {#if !hasPlaybackStarted}
-        <button on:click|stopPropagation={startAudioPlayer}
-          class="material-icons overlay-center"
-          style="color: rgba(230, 230, 230, 0.8); width: {240 * scaleFactor}px; height: {240 * scaleFactor}px; z-index: 5; font-size: {15 * scaleFactor}rem;"
-        >
-          play_circle
-        </button>
+        <OverlayCenterButton icon="play_circle" {scaleFactor} on:click={startAudioPlayer} />
       {/if}
       {#each boardDoc.slideIDs as slideID, i (slideID)}
         <ListenToDoc docPath={`/classes/${classID}/blackboards/${boardDoc.id}/slides/${slideID}`}
@@ -105,6 +100,7 @@
   import { revertToBoard } from '/src/helpers/unifiedDeleteAPI.js'
   import { onMount, onDestroy, createEventDispatcher } from 'svelte'
   import { assumedCanvasWidth } from '/src/store.js'
+  import OverlayCenterButton from '$lib/DoodleVideo/OverlayCenterButton.svelte'
   import MultiboardSlide from '$lib/DoodleVideo/MultiboardSlide.svelte'
   import FetchStrokes from '$lib/Renderless/FetchStrokes.svelte'
   import MultiboardSlideChanger from '$lib/DoodleVideo/MultiboardSlideChanger.svelte'
@@ -246,5 +242,4 @@
     flex: 0 0 auto; height: 28px; min-width: 2rem; padding: 0 4px; border: 0;
     background: transparent; color: rgba(255,255,255,.9); font-size: 0.75rem; font-weight: 500; cursor: pointer;
   }
-  .overlay-center { position: absolute; width: 20px; height: 20px; inset: 0; margin: auto; }
 </style>

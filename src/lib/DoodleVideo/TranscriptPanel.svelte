@@ -10,9 +10,9 @@
     <div class="transcript-doc" use:trackDoc>
       {#each paragraphs as paragraph (paragraph.id)}
         <p class="transcript-paragraph">
-          {#each paragraph.words as word (word.id)}
-            <button
-              type="button"
+          {#each paragraph.words as word, i (word.id)}
+            {#if i > 0}{' '}{/if}<span
+              role="button"
               class="transcript-word"
               class:is-current={currentWord && word.id === currentWord.id}
               class:in-sentence={playing && sentence && word.id >= sentence.from && word.id <= sentence.to}
@@ -24,7 +24,7 @@
               on:pointerenter={(event) => hoverWord(word, event)}
               on:pointermove={(event) => hoverWord(word, event)}
               on:pointerleave={() => { hovering = false }}
-            >{word.text}</button>
+            >{word.text}</span>
           {/each}
         </p>
       {/each}
@@ -82,10 +82,8 @@
 
   function trackDoc (node) {
     docEl = node
-    node.addEventListener('pointerdown', clearTextSelection)
     return {
       destroy () {
-        node.removeEventListener('pointerdown', clearTextSelection)
         if (docEl === node) docEl = null
       }
     }
@@ -127,11 +125,6 @@
     hovering = true; time = timeInWord(word, event); seekPlayback(path, time)
   }
 
-  function clearTextSelection () {
-    const selection = window.getSelection && window.getSelection()
-    if (selection?.rangeCount) selection.removeAllRanges()
-  }
-
   function onWordKeydown (word, event) {
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
@@ -145,12 +138,11 @@
   .transcript-panel { display: flex; flex-direction: column; min-height: 0; padding: 4px 2px 8px; color: inherit; }
   .transcript-doc {
     position: relative; overflow-y: auto; padding: 10px 14px 20px; text-align: left; touch-action: pan-y;
-    -webkit-user-select: none; user-select: none;
     scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, 0.5) transparent;
   }
   .transcript-paragraph { margin: 0 0 1em; max-width: 38rem; font-size: 1.0625rem; line-height: 1.7; color: inherit; }
   .transcript-word {
-    display: inline; appearance: none; margin: 0; padding: 0 0.14em; border: 0; background: none;
+    display: inline; appearance: none; margin: 0; padding: 0; border: 0; background: none;
     font: inherit; color: inherit; line-height: inherit; letter-spacing: inherit; text-align: inherit;
     cursor: default; border-radius: 1px; position: relative; z-index: 1;
   }

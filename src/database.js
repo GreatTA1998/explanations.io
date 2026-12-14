@@ -4,7 +4,6 @@ import { getFirestore, doc, collection, getDocs, getDoc } from "firebase/firesto
 export function initializeDatabase () {
   return initializeApp({
     apiKey: "AIzaSyB7XsbhYEd_4DQigc_hfnmdpcwlvzugPOw",
-    databaseURL: "https://feynman-mvp.firebaseio.com",
     authDomain: "feynman-mvp.firebaseapp.com",
     projectId: "feynman-mvp",
     storageBucket: "feynman-mvp.appspot.com",

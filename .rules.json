@@ -1,0 +1,43 @@
+{
+  "netloc": true,
+  "netlocCheck": false,
+  "run": [
+    "node --test src/helpers/transcriptDocument.test.js src/helpers/transcriptStatus.test.js src/helpers/visitorEntry.test.js src/lib/server/transcribeAudio.test.js"
+  ],
+  "forbid": [
+    {
+      "glob": ["src/**/*.svelte", "src/**/*.scss", "src/**/*.css", "src/**/*.js"],
+      "re": "scrollbar-gutter:\\s*stable"
+    },
+    {
+      "glob": ["src/**/*.svelte", "src/**/*.scss", "src/**/*.css", "src/**/*.js"],
+      "re": "server-row-elevation"
+    },
+    {
+      "glob": ["src/lib/NavSideDrawer/index.svelte"],
+      "re": "aria-label=\"Filter by name\"[^>]*placeholder"
+    }
+  ],
+  "require": [
+    { "file": "src/lib/NavSideDrawer/index.svelte", "text": "label: 'rooms'" },
+    { "file": "src/lib/NavSideDrawer/index.svelte", "text": "label: 'forum'" },
+    { "file": "src/lib/NavSideDrawer/index.svelte", "text": "new room" },
+    { "file": "src/lib/NavSideDrawer/index.svelte", "text": "new question" },
+    { "file": "src/app.scss", "text": "--look-opacity, 0.5" }
+  ],
+  "css": {
+    "files": ["src/**/*.svelte", "src/**/*.scss", "src/**/*.css"],
+    "forbidBackdropBlur": true,
+    "glassSelectors": [
+      ".glass-surface",
+      ".layout-overlay .panel",
+      ".floating .nav-panel",
+      ".comments-column"
+    ],
+    "opaqueSelectors": [".server-menu"],
+    "zAbove": [
+      { "above": ".server-menu", "below": ".layout-overlay .panel" },
+      { "above": ".server-menu", "below": ".floating" }
+    ]
+  }
+}

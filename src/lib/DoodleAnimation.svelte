@@ -7,15 +7,7 @@
     <canvas class="front-canvas" use:mountFront></canvas>
 
     {#if isFinished}
-      <button
-        type="button"
-        aria-label="Replay"
-        class="material-icons overlay-center"
-        style="color: rgba(230, 230, 230, 0.8); width: {240 * scaleFactor}px; height: {240 * scaleFactor}px; z-index: 5; font-size: {15 * scaleFactor}rem;"
-        on:click={pausePlay}
-      >
-        replay
-      </button>
+      <OverlayCenterButton icon="replay" label="Replay" {scaleFactor} on:click={pausePlay} />
     {/if}
 
     <div class="extra-controls">
@@ -72,6 +64,7 @@
   import Menu from '@smui/menu'
   import List from '@smui/list'
   import { connectTwoPoints, drawStroke, renderBackground } from '/src/helpers/canvas.js'
+  import OverlayCenterButton from '$lib/DoodleVideo/OverlayCenterButton.svelte'
   import { lightDismiss } from '/src/helpers/lightDismiss.js'
   import { assumedCanvasWidth } from '/src/store.js'
 
@@ -317,8 +310,6 @@
   }
   .front-canvas { z-index: 1; background-color: transparent; }
   .background-canvas { z-index: 0; background-color: hsl(0, 0%, 0%, 0.8); }
-
-  .overlay-center { position: absolute; width: 20px; height: 20px; inset: 0; margin: auto; }
 
   .extra-controls {
     position: absolute; z-index: 7; top: 8px; right: 8px;

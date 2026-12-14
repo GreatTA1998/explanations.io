@@ -111,7 +111,13 @@
           style:position-anchor={settingsAnchor}
           style:position-area="block-end span-inline-end"
           style:position-try-fallbacks="flip-block, flip-inline, flip-inline flip-block"
+          on:toggle={(e) => { if (e.newState === 'open') nameDraft = currentServerName }}
         >
+          <input
+            class="server-name-input" aria-label="Server name" placeholder="Server name" maxlength="100" autocomplete="off"
+            bind:value={nameDraft} disabled={savingName || !canTogglePrivacy}
+            on:blur={saveServerName} on:keydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+          >
           <button
             type="button" class="privacy-toggle" role="switch" aria-checked={isPrivate} aria-label="Private server"
             disabled={savingVisibility || !canTogglePrivacy} on:click|stopPropagation={setServerVisibility}
@@ -199,7 +205,7 @@
 
   export let floating = false
 
-  let savingVisibility = false, searchVal = '', menuView = 'list'
+  let savingVisibility = false, savingName = false, nameDraft = '', searchVal = '', menuView = 'list'
   let allServers = [], creating = false, newServerPopup
   let classDoc = null, unsubFuncs = [], rooms = [], lastClassID = ''
   let roomsListenToken = 0
@@ -327,6 +333,18 @@
     } finally { savingVisibility = false }
   }
 
+  async function saveServerName () {
+    const name = nameDraft.trim()
+    if (savingName || !classID || !canTogglePrivacy) return
+    if (!name || name === currentServerName) { nameDraft = currentServerName; return }
+    savingName = true
+    try {
+      await updateFirestoreDoc(`classes/${classID}`, { name })
+      allServers = allServers.map(server => server.id === classID ? { ...server, name } : server)
+      nameDraft = name
+    } finally { savingName = false }
+  }
+
   function openCreateServer () { closeServerMenu(); newServerPopup?.openPopup() }
 
   async function createNew () {
@@ -426,6 +444,8 @@
   }
   .anchored-menu:not(:popover-open) { display: none; }
   .settings-menu { min-width: 180px; padding: 6px 8px; }
+  .server-name-input { box-sizing: border-box; width: 100%; height: 32px; margin-bottom: 4px; padding: 0 10px; border: 1px solid rgba(0, 0, 0, 0.16); border-radius: 8px; font-size: 14px; font-weight: 500; color: black; }
+  .server-name-input:disabled { opacity: 0.45; }
   .privacy-toggle, .menu-row { display: flex; align-items: center; width: 100%; min-height: 36px; padding: 8px 10px; border-radius: 8px; text-align: left; color: black; font-size: 14px; font-weight: 500; }
   .privacy-toggle { justify-content: space-between; gap: 8px; }
   .privacy-toggle:disabled { opacity: 0.45; cursor: not-allowed; }

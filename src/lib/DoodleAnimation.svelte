@@ -6,8 +6,9 @@
     <canvas class="background-canvas" use:mountBack></canvas>
     <canvas class="front-canvas" use:mountFront></canvas>
 
-    {#if !isPlaying}
-      <button type="button" class="replay-button" on:click={pausePlay}>
+    {#if isFinished}
+      <button type="button" class="replay-button glass-surface" on:click={pausePlay}>
+        <span class="material-symbols-outlined">replay</span>
         Replay
       </button>
     {/if}
@@ -91,6 +92,7 @@
   let currentFrameIdx = -1
   let isPlaying = false
   let isInReplayMode = false
+  let isScrubbing = false
   let playbackSpeed = 1
   let playToken = 0
   let pendingTimer
@@ -101,6 +103,7 @@
   $: seekValue = isInReplayMode
     ? Math.max(currentFrameIdx, 0)
     : Math.max(frames.length - 1, 0)
+  $: isFinished = !isPlaying && !isScrubbing && (!isInReplayMode || currentFrameIdx >= frames.length - 1)
   $: seekRatio = frames.length > 1
     ? Math.min(1, Math.max(0, seekValue / (frames.length - 1)))
     : (frames.length ? 1 : 0)
@@ -267,6 +270,7 @@
     const index = Number(event.currentTarget.value)
     playToken += 1
     isPlaying = false
+    isScrubbing = true
     isInReplayMode = true
     playback.replay = true
     playback.frame = index
@@ -276,6 +280,7 @@
 
   function onSeekEnd (event) {
     const index = Number(event.currentTarget.value)
+    isScrubbing = false
     playback.frame = index
     currentFrameIdx = index
     playAnimation(false)
@@ -310,9 +315,11 @@
   .replay-button {
     position: absolute; z-index: 3; top: 50%; left: 50%;
     transform: translate(-50%, -50%);
-    min-width: 96px; height: 48px; border: 0; border-radius: 24px;
-    background: white; color: black; font-size: 1rem; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px 0 12px;
+    border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 24px;
+    font-size: 0.9rem; cursor: pointer;
   }
+  .replay-button .material-symbols-outlined { font-size: 20px; }
 
   .extra-controls {
     position: absolute; z-index: 7; top: 8px; right: 8px;

@@ -7,9 +7,14 @@
     <canvas class="front-canvas" use:mountFront></canvas>
 
     {#if isFinished}
-      <button type="button" class="replay-button glass-surface" on:click={pausePlay}>
-        <span class="material-symbols-outlined">replay</span>
-        Replay
+      <button
+        type="button"
+        aria-label="Replay"
+        class="material-icons overlay-center"
+        style="color: rgba(230, 230, 230, 0.8); width: {240 * scaleFactor}px; height: {240 * scaleFactor}px; z-index: 5; font-size: {15 * scaleFactor}rem;"
+        on:click={pausePlay}
+      >
+        replay
       </button>
     {/if}
 
@@ -100,6 +105,7 @@
   let DropdownMenu
 
   $: frames = buildFrames(strokesArray || [])
+  $: scaleFactor = canvasWidth / $assumedCanvasWidth
   $: seekValue = isInReplayMode
     ? Math.max(currentFrameIdx, 0)
     : Math.max(frames.length - 1, 0)
@@ -312,14 +318,7 @@
   .front-canvas { z-index: 1; background-color: transparent; }
   .background-canvas { z-index: 0; background-color: hsl(0, 0%, 0%, 0.8); }
 
-  .replay-button {
-    position: absolute; z-index: 3; top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px 0 12px;
-    border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 24px;
-    font-size: 0.9rem; cursor: pointer;
-  }
-  .replay-button .material-symbols-outlined { font-size: 20px; }
+  .overlay-center { position: absolute; width: 20px; height: 20px; inset: 0; margin: auto; }
 
   .extra-controls {
     position: absolute; z-index: 7; top: 8px; right: 8px;

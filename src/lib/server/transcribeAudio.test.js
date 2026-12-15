@@ -50,3 +50,14 @@ test('30min/size guards, timeline shift, URL/path allow, timestamp fallback', as
   assert.equal('words' in result.segments[0], false)
   assert.equal(openaiCalls, 2)
 })
+
+test('a compressed (Opus/AAC) file past the 64 KB prefix is sent whole', async () => {
+  const file = new Uint8Array(100_000); file.set(WEBM)
+  let sentBytes = 0
+  await transcribeStoredAudio({ url: AUDIO_URL, apiKey: 'k', fetchImpl: async (url, options) => {
+    if (String(url).includes('openai.com')) { sentBytes = options.body.get('file').size; return { ok: true, status: 200, text: async () => '{"text":"hi"}' } }
+    const [, a, b] = options.headers.Range.match(/(\d+)-(\d+)/).map(Number), end = Math.min(b, file.length - 1)
+    return new Response(file.slice(a, end + 1), { status: 206, headers: { 'content-range': 'bytes ' + a + '-' + end + '/' + file.length } })
+  } })
+  assert.equal(sentBytes, file.length)
+})

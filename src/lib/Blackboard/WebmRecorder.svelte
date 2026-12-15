@@ -4,17 +4,13 @@
   import { chooseRecordingFormat, formatFromRecorder } from '../../helpers/recordingMime.js'
   import { fillRecordedBoardBackground } from '../../helpers/canvas.js'
 
-  // Tip's RenderlessAudioRecorder replaces window.MediaRecorder with an audio
-  // polyfill onMount. Capture the native constructor at module load for video.
-  const NativeMediaRecorder = typeof MediaRecorder !== 'undefined' ? MediaRecorder : null
-
   export let previewVideo
   export let canvasWidth
   export let canvasHeight
   export let fps = 10
   // 32 kbps / 16 kbps was not a watchable file (the old comment said 0.5 Mbps).
   export let videoBitrate = 1_500_000
-  export let audioBitrate = 128_000
+  export let audioBitrate = 64_000 // voice; 128k made the audio ~97% of the file
 
   let outputCanvas
   let ctx
@@ -54,15 +50,13 @@
     if (!sourceTrack) {
       throw new Error('Microphone is not ready')
     }
-    if (!NativeMediaRecorder) {
-      throw new Error('MediaRecorder is not available')
-    }
+    if (typeof MediaRecorder === 'undefined') throw new Error('MediaRecorder is not available')
 
     stopClonedAudio()
     clonedAudioTrack = sourceTrack.clone()
     chunks = []
 
-    const supports = (type) => NativeMediaRecorder.isTypeSupported(type)
+    const supports = (type) => MediaRecorder.isTypeSupported(type)
     const requested = chooseRecordingFormat(supports)
     const videoTrack = outputCanvas.captureStream(fps).getVideoTracks()[0]
 
@@ -80,10 +74,10 @@
     if (requested.mimeType) recorderOptions.mimeType = requested.mimeType
 
     try {
-      videoRecorder = new NativeMediaRecorder(combinedStream, recorderOptions)
+      videoRecorder = new MediaRecorder(combinedStream, recorderOptions)
     } catch (error) {
       console.error('MediaRecorder rejected', requested.mimeType, error)
-      videoRecorder = new NativeMediaRecorder(combinedStream, {
+      videoRecorder = new MediaRecorder(combinedStream, {
         videoBitsPerSecond: videoBitrate,
         audioBitsPerSecond: audioBitrate
       })

@@ -10,7 +10,7 @@
   export let fps = 10
   // 32 kbps / 16 kbps was not a watchable file (the old comment said 0.5 Mbps).
   export let videoBitrate = 1_500_000
-  export let audioBitrate = 64_000 // voice; 128k made the audio ~97% of the file
+  export let audioBitrate = 128_000
 
   let outputCanvas
   let ctx

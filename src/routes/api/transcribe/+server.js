@@ -3,6 +3,9 @@ import {
   MESSAGES, MODEL_ID, SafeTranscriptError, isBoardPath, transcribeStoredAudio
 } from '$lib/server/transcribeAudio.js'
 import { FUNCTION_MAX_SECONDS, buildTranscriptRecord, transcriptGate } from '../../../helpers/transcriptStatus.js'
+import { buildSummaryRecord, enoughSpeech } from '../../../helpers/transcriptSummary.js'
+import { fsUrl, patchBoardFields } from '$lib/server/boardDoc.js'
+import { generateAndStoreSummary } from '$lib/server/summarize.js'
 
 // Needs @sveltejs/adapter-vercel >= 2 (1.x ignores route config). Keep in sync with FUNCTION_MAX_SECONDS.
 export const config = { maxDuration: 300, split: true }
@@ -12,14 +15,14 @@ const DEADLINE_MS = (FUNCTION_MAX_SECONDS - 20) * 1000
 // Retrying cannot fix these.
 const PERMANENT = new Set([MESSAGES.tooLong, MESSAGES.tooLarge, MESSAGES.unknown, MESSAGES.unsplittable, MESSAGES.empty])
 
-const PROJECT = 'feynman-mvp'
 const API_KEY = 'AIzaSyB7XsbhYEd_4DQigc_hfnmdpcwlvzugPOw'
 const RATE_WINDOW_MS = 60_000, RATE_MAX = 6
 const rateHits = new Map()
-const fsUrl = (path, extra = '') =>
-  `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/${path.split('/').map(encodeURIComponent).join('/')}?${extra}key=${API_KEY}`
+// The summary is chained after the transcript in this same invocation, only if it can finish before the function limit.
+const SUMMARY_MIN_MS = 20_000, SUMMARY_MAX_MS = 45_000, SUMMARY_MARGIN_MS = 10_000
 
 export async function POST ({ request }) {
+  const startedAt = Date.now()
   const apiKey = String(env?.OPENAI_API_KEY ?? process.env.OPENAI_API_KEY ?? '').trim()
   if (!apiKey) {
     console.error('transcription skipped: OPENAI_API_KEY is not set')
@@ -52,7 +55,11 @@ export async function POST ({ request }) {
   await persist(path, token, buildTranscriptRecord({ status: 'transcribing', audioKey }))
   try {
     const result = await withDeadline(transcribeStoredAudio({ url: audioDownloadURL, apiKey }), DEADLINE_MS)
-    const saved = await persist(path, token, recordOf(audioKey, result))
+    const summaryMs = Math.min(SUMMARY_MAX_MS, startedAt + FUNCTION_MAX_SECONDS * 1000 - SUMMARY_MARGIN_MS - Date.now())
+    const summarize = !result.error && summaryMs >= SUMMARY_MIN_MS && enoughSpeech(result.segments)
+    // The "generating" marker is written together with the transcript, so the Summary tab never races this step.
+    const saved = await persist(path, token, recordOf(audioKey, result), summarize ? { transcriptSummary: buildSummaryRecord({ status: 'generating', audioKey }) } : {})
+    if (saved && summarize) await generateAndStoreSummary({ path, token, audioKey, segments: result.segments, apiKey, timeoutMs: summaryMs })
     return json(200, result.error ? { error: result.error, saved } : { segments: result.segments, saved })
   } catch (err) {
     const message = err instanceof SafeTranscriptError ? err.message : MESSAGES.failed
@@ -113,29 +120,9 @@ async function firebaseUid (token) {
   } catch { return '' }
 }
 
-async function persist (path, token, record) {
+async function persist (path, token, record, extra = {}) {
   if (!token || !isBoardPath(path)) return false
-  try {
-    const response = await fetch(fsUrl(path, 'updateMask.fieldPaths=transcript&'), {
-      method: 'PATCH', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ fields: { transcript: fsVal(record) } })
-    })
-    return response.ok
-  } catch { return false }
-}
-
-function fsVal (value) {
-  if (value === null) return { nullValue: null }
-  if (typeof value === 'boolean') return { booleanValue: value }
-  if (typeof value === 'number') return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value }
-  if (typeof value === 'string') return { stringValue: value }
-  if (Array.isArray(value)) return { arrayValue: { values: value.map(fsVal) } }
-  if (typeof value === 'object') {
-    const fields = {}
-    for (const [k, v] of Object.entries(value)) if (v !== undefined) fields[k] = fsVal(v)
-    return { mapValue: { fields } }
-  }
-  return { nullValue: null }
+  return patchBoardFields(path, token, { transcript: record, ...extra })
 }
 
 function json (status, body) {

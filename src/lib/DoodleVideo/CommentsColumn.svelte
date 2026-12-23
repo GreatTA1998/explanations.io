@@ -4,7 +4,7 @@
   <SubNavTabs
     tabs={panelTabs}
     bind:value={activeTab}
-    ariaLabel="Transcript and comments"
+    ariaLabel="Summary, transcript and comments"
     tabbed={true}
   />
 
@@ -34,7 +34,9 @@
     </ListenToCollection>
   </div>
 
-  {#if activeTab === 'transcript'}
+  {#if activeTab === 'summary'}
+    <SummaryPanel {videoDoc} />
+  {:else if activeTab === 'transcript'}
     <TranscriptPanel {videoDoc} />
   {/if}
 </div>
@@ -42,6 +44,7 @@
 <script>
   import ListenToCollection from '$lib/Renderless/ListenToCollection.svelte'
   import CommentsColumnComment from '$lib/DoodleVideo/CommentsColumnComment.svelte'
+  import SummaryPanel from '$lib/DoodleVideo/SummaryPanel.svelte'
   import TranscriptPanel from '$lib/DoodleVideo/TranscriptPanel.svelte'
   import { handleNewCommentEmailNotifications } from '/src/helpers/everythingElse.js'
   import { getRandomID } from '/src/helpers/utility.js'
@@ -54,16 +57,17 @@
   export let videoDoc
 
   const panelTabs = [
+    { id: 'summary', label: 'summary' },
     { id: 'transcript', label: 'transcript' },
     { id: 'comments', label: 'comments' }
   ]
 
   let newInputComment = ''
-  let activeTab = 'transcript'
+  let activeTab = 'summary'
   let openedVideo = ''
   $: if ((videoDoc?.path || '') !== openedVideo) {
     openedVideo = videoDoc?.path || ''
-    activeTab = 'transcript'
+    activeTab = 'summary'
   }
 
   function createComment () {

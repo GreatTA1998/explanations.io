@@ -135,6 +135,12 @@
     style:position-try-fallbacks="flip-block, flip-inline, flip-inline flip-block"
     on:toggle={(e) => { if (e.newState === 'open') prepareShareFile() }}
   >
+    {#if canShareUrl && !(video?.webmDownloadURL && isWidelyPlayableVideo(video))}
+      <button type="button" class="share-action" on:click={shareUrl}>
+        <span class="material-icons">share</span>
+        Share
+      </button>
+    {/if}
     {#if video?.webmDownloadURL}
       {#if isWidelyPlayableVideo(video)}
         <button type="button" class="share-action" on:click={handleShareVideo} disabled={preparing && !readyFile}>

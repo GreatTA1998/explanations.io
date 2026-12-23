@@ -140,7 +140,7 @@ export async function transcribeStoredAudio ({ url, apiKey, fetchImpl = fetch, m
   }
   const wholeSize = totalBytes ?? prefix.bytes.byteLength
   if (wholeSize > maxUploadBytes) return { segments: [], error: MESSAGES.unsplittable }
-  const whole = totalBytes == null || prefix.complete ? prefix : await fetchRange(url, 0, wholeSize - 1, fetchImpl, maxUploadBytes)
+  const whole = totalBytes == null || prefix.bytes.byteLength >= totalBytes ? prefix : await fetchRange(url, 0, wholeSize - 1, fetchImpl, maxUploadBytes)
   const described = transcriptionFile(whole.bytes, whole.contentType || prefix.contentType)
   const result = await whisper({ bytes: whole.bytes, mimeType: described.mimeType, filename: described.filename, apiKey, fetchImpl })
   const segments = segmentsFromTranscription(result.json, 0, durationSeconds)

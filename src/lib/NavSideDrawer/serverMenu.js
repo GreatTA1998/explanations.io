@@ -74,3 +74,8 @@ export function recentServersForMenu (servers, recentIDs, viewerUID = '') {
   }
   return out
 }
+
+/** No visit or recording (`lastActivityAt`, ISO string) for over a year. Servers without it count as active. */
+export function isServerInactive (server, nowMs = Date.now()) {
+  return nowMs - Date.parse(server?.lastActivityAt) > 365 * 24 * 60 * 60 * 1000
+}

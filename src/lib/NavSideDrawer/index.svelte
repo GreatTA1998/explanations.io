@@ -77,14 +77,16 @@
             {/if}
             {#if menuView === 'thumbnails'}
               <div class="server-grid">
-                {#each menuServers as server (server.id)}
+                {#each menuServers as server, i (server.id)}
+                  {#if i === inactiveStart}<div class="recent-label inactive-label">Inactive · 1+ yr ({menuServers.length - i})</div>{/if}
                   <CompactServerCard serverObj={server} on:pick={(e) => pickServer(e.detail)} />
                 {/each}
                 <button type="button" class="create-server" on:click={openCreateServer}>Create new server</button>
               </div>
             {:else}
               <div class="server-name-list">
-                {#each menuServers as server (server.id)}
+                {#each menuServers as server, i (server.id)}
+                  {#if i === inactiveStart}<div class="recent-label inactive-label">Inactive · 1+ yr ({menuServers.length - i})</div>{/if}
                   <button type="button" class="server-list-row" on:click={() => pickServer(server)}>
                     {server.name || 'Untitled server'}
                   </button>
@@ -186,7 +188,7 @@
   import { getAuth, signOut } from 'firebase/auth'
   import { collection, getDoc, doc, getFirestore, onSnapshot, orderBy, query } from 'firebase/firestore'
   import {
-    serversForMenu, recentServersForMenu, pushRecentVisitedServerID,
+    serversForMenu, recentServersForMenu, pushRecentVisitedServerID, isServerInactive,
     serverIsPublic, viewerCanTogglePrivacy
   } from './serverMenu.js'
   import { defaultRoomPathForServer, homepageServerPath, isBareServerPath } from '/src/helpers/visitorEntry.js'
@@ -217,7 +219,9 @@
 
   $: classID = $page.params.class
   $: roomID = $page.params.roomID
-  $: menuServers = serversForMenu(allServers, searchVal, $user.uid)
+  // Outside search, servers idle for 1+ yr move below the active ones; the heading marks where they start.
+  $: menuServers = serversForMenu(allServers, searchVal, $user.uid).sort((a, b) => searchVal.trim() ? 0 : isServerInactive(a) - isServerInactive(b))
+  $: inactiveStart = searchVal.trim() ? -1 : menuServers.findIndex((s) => isServerInactive(s))
   $: recentVisitedIDs = Array.isArray($user.recentVisitedServerIDs)
     ? $user.recentVisitedServerIDs
     : pushRecentVisitedServerID(
@@ -384,7 +388,7 @@
       classDoc = (await getDoc(doc(getFirestore(), `classes/${cid}`))).data()
       if (token !== roomsListenToken || !$user.uid) return
       const memberUIDs = [...new Set([...(classDoc?.memberUIDs || []), $user.uid])]
-      await updateFirestoreDoc(`classes/${cid}/`, { memberUIDs, numOfMembers: memberUIDs.length })
+      await updateFirestoreDoc(`classes/${cid}/`, { memberUIDs, numOfMembers: memberUIDs.length, lastActivityAt: new Date().toISOString() })
     } catch (e) { console.error(e) }
   }
 
@@ -476,6 +480,7 @@
     text-transform: uppercase; color: rgb(120, 120, 120);
   }
   .recent-grid { padding-bottom: 4px; }
+  .inactive-label { column-span: all; flex-basis: 100%; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(0, 0, 0, 0.1); }
   .recent-list { columns: 1; padding-bottom: 2px; }
   .server-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
   .server-grid { display: flex; flex-wrap: wrap; gap: 8px; }

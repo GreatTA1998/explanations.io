@@ -5,36 +5,26 @@
     </div>
 
     <div style="display: flex; flex-direction: column; gap: 4px;">
-      <div style="font-size: var(--fs-l);">
-        {creatorDoc.name || ''}
-      </div>
+      <input
+        style="font-size: var(--fs-l); width: 100%; border: none; background: transparent; padding: 0;"
+        aria-label="Profile name" placeholder="Your name" maxlength="100"
+        value={creatorDoc.name || ''} readonly={$user.uid !== profileUID}
+        on:change={saveProfileName} on:keydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+      >
 
       <div style="max-width: 60ch;">
-        <TextAreaAutoResizing value={creatorDoc.bio}/>
-      </div>
-
-      <div style="display: flex; align-items: center; gap: 8px; padding: 12px 0px; flex-wrap: wrap;">
-        {#if teachingServers}
-          <button on:click={() => currentServerID = ''} 
-            class="ux-filter-chip" class:highlighted-chip={currentServerID === ''}
-          >
-            Recent videos
-          </button>  
-
-          {#each teachingServers as server (server.id)}
-            <button on:click={() => currentServerID = server.id} 
-              class="ux-filter-chip" class:highlighted-chip={currentServerID === server.id}
-            >
-              {server.name}
-            </button>
-          {/each}
-        {/if}
+        <TextAreaAutoResizing value={creatorDoc.bio || ''}/>
       </div>
     </div>
-    
-    <ReusableSubscribeButton>
-      Subscribe & ask questions for $10/week
-    </ReusableSubscribeButton>
+
+    {#if creatorDoc.uid && $user.uid !== profileUID}
+      <button
+        style="background: {isSubscribed ? 'rgb(230, 230, 230)' : '#5d0068'}; color: {isSubscribed ? 'black' : 'white'}; padding: 8px 20px; border-radius: 24px; font-weight: 500; height: fit-content;"
+        on:click={toggleSubscribe}
+      >
+        {isSubscribed ? 'Subscribed' : 'Subscribe'}
+      </button>
+    {/if}
   </div>
 
   <div style="margin-top: 36px"></div>
@@ -44,19 +34,19 @@
       {#each allVideos as video (video.id)}
         <div>
           <div class="youtube-video-title limit-to-three-lines">
-            {video.description}
+            {video.description || video.roomName || ''}
           </div>
 
           {#if videoWidth}
             <GeneralizedVideoDisplay
-              {video} 
+              {video}
               {videoWidth}
               forceCommentsClosed={true}
               classID={quickGetClassIDFrom(video)}
               willDisplayCreatorCard={false}
             />
           {/if}
-        </div> 
+        </div>
       {/each}
     </div>
   {/if}
@@ -64,13 +54,12 @@
 
 <script>
   import { onMount } from 'svelte'
-  import { collection, collectionGroup, query, where, orderBy, limit, getFirestore } from "firebase/firestore"
-  import { getFirestoreQuery } from '/src/helpers/crud.js'
+  import { collectionGroup, query, where, orderBy, limit, getFirestore, arrayUnion, arrayRemove } from "firebase/firestore"
+  import { getFirestoreQuery, getFirestoreDoc, getFirestoreCollection, updateFirestoreDoc } from '/src/helpers/crud.js'
   import CreatorCircularAvatar from '$lib/DoodleVideo/CreatorCircularAvatar.svelte'
   import GeneralizedVideoDisplay from '$lib/DoodleVideo/GeneralizedVideoDisplay.svelte'
-  import ReusableSubscribeButton from '$lib/Reusable/ReusableSubscribeButton.svelte'
   import TextAreaAutoResizing from '$lib/Reusable/TextAreaAutoResizing.svelte'
-  import { getFirestoreDoc } from '/src/helpers/crud.js'
+  import { user } from '/src/store.js'
 
   export let profileUID
 
@@ -80,17 +69,15 @@
   let allVideos = null
   let gridWidth = 0
   let creatorDoc = {} // AF {} is not a creator
-  let teachingServers = null
-  let currentServerID = ''
 
-  onMount(fetchCreatorAndServers)
+  $: isSubscribed = !!$user.uid && (creatorDoc.subscriberUIDs || []).includes($user.uid)
+
+  onMount(async () => {
+    creatorDoc = await getFirestoreDoc(`/users/${profileUID}`)
+    await fetchMostRecentVideos()
+  })
 
   $: videoWidth = columnWidth(gridWidth)
-
-  $: {
-    if (currentServerID) fetchCreatorVideosFromServer(currentServerID)
-    else fetchMostRecentVideos()
-  }
 
   function columnWidth (w) {
     if (!w) return 0
@@ -103,64 +90,54 @@
     return classID
   }
 
-  async function fetchCreatorVideosFromServer (serverID) {
-    allVideos = []
-    const db = getFirestore()
-
-    const q = query(
-      collection(db, 'classes', serverID, 'blackboards'),
-      where('creatorUID', '==', profileUID),
-    )
-
-    const finalResult = await getFirestoreQuery(q)
-    const sorted = finalResult.sort((a, b) => new Date(b.date) - new Date(a.date))
-    allVideos = sorted
-  }
-
-  async function fetchCreatorAndServers () {
-    const temp = await getFirestoreDoc(`/users/${profileUID}`)
-    creatorDoc = temp
-
-    // fetch servers
-    const temp2 = []
-    for (const serverID of creatorDoc.teachingServerIDs) {
-      const classDoc = await getFirestoreDoc(`/classes/${serverID}`)
-      temp2.push(classDoc)
-    }
-    teachingServers = temp2
-  }
-
   async function fetchMostRecentVideos () {
     const db = getFirestore()
 
     const museums = query(
-      collectionGroup(db, 'blackboards'), 
+      collectionGroup(db, 'blackboards'),
       where('creatorUID', '==', profileUID),
       orderBy('date', 'desc'),
       limit(15)
     )
-    
+
     const finalResult = await getFirestoreQuery(museums)
-    const sorted = finalResult.sort((a, b) => new Date(b.date) - new Date(a.date))
-    allVideos = sorted
+    allVideos = await withRoomNames(finalResult.sort((a, b) => new Date(b.date) - new Date(a.date)))
+  }
+
+  // Boards usually have no description; their room (same id, or listing the board) has the name.
+  async function withRoomNames (videos) {
+    const classIDs = [...new Set(videos.map(quickGetClassIDFrom))]
+    const roomsByClass = {}
+    await Promise.all(classIDs.map(async (classID) => {
+      roomsByClass[classID] = await getFirestoreCollection(`classes/${classID}/rooms`)
+    }))
+    return videos.map((video) => {
+      const rooms = roomsByClass[quickGetClassIDFrom(video)] || []
+      const room = rooms.find((room) => room.id === video.id || (room.blackboards || []).includes(video.id))
+      return { ...video, roomName: room?.name || '' }
+    })
+  }
+
+  async function saveProfileName (e) {
+    const name = e.currentTarget.value.trim()
+    if (!name || name === creatorDoc.name) {
+      e.currentTarget.value = creatorDoc.name || ''
+      return
+    }
+    await updateFirestoreDoc(`users/${profileUID}`, { name })
+    creatorDoc = { ...creatorDoc, name }
+  }
+
+  async function toggleSubscribe () {
+    if (!$user.uid) { alert('Sign in to subscribe'); return }
+    await updateFirestoreDoc(`users/${profileUID}`, {
+      subscriberUIDs: isSubscribed ? arrayRemove($user.uid) : arrayUnion($user.uid)
+    })
+    creatorDoc = await getFirestoreDoc(`/users/${profileUID}`)
   }
 </script>
 
 <style>
-  .ux-filter-chip {
-    border-radius: 24px;
-    font-size: var(--fs-300);
-    padding: 6px 12px;
-    background-color: rgb(220, 220, 220);
-    color: rgb(49, 44, 70);
-  }
-
-  .highlighted-chip {
-    color: black;
-    font-weight: 600;
-    background-color: #F7C686;
-  }
-
   .video-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(336px, 1fr));
@@ -168,7 +145,7 @@
   }
 
   .youtube-video-title {
-    font-weight: 600; 
+    font-weight: 600;
     font-size: var(--fs-xs);
     width: 100%;
     margin-bottom: 0.2vw;

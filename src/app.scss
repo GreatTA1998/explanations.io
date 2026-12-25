@@ -189,4 +189,4 @@ audio::-webkit-media-controls-panel {
 .hand-arrow.left { transform: rotate(135deg); }
 
 /* Header rows above the edge-to-edge blackboard keep a horizontal inset. */
-.header-inset { padding-left: var(--header-pad-left, 20px); padding-right: 20px; }
+.header-inset { padding-inline: 20px; }

@@ -34,18 +34,12 @@
   let MainContent = null
   let ServerLayout
   let lastWrittenVisitClassID = ''
-  let lastActivityWriteClassID = ''
 
   $: if ($isFullServerMode && MainContent && ServerLayout) transformToFullServerPage()
   $: ({ classID } = data)
   $: listenToClassDoc(classID)
   // One write per route server; $user.id = mirror ready (not auth partial).
   $: if (classID && $user?.id && classID !== lastWrittenVisitClassID) persistRecentVisit(classID, $user)
-  // Server-wide activity stamp, so the Find-server menu can tell which servers are still in use.
-  $: if (classID && classID !== lastActivityWriteClassID) {
-    lastActivityWriteClassID = classID
-    updateFirestoreDoc(`classes/${classID}`, { lastActivityAt: new Date().toISOString() }).catch(() => {})
-  }
   $: fetchRecentlySearchedClassDoc($user)
 
   onMount(() => {

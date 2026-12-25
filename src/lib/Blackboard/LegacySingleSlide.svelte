@@ -142,7 +142,6 @@
       })
     }
     classDocUpdateObj.numOfVideos = increment(1) 
-    classDocUpdateObj.lastActivityAt = new Date().toISOString()
     updateFirestoreDoc(`classes/${classID}`, classDocUpdateObj)
 
     // upload the audio file

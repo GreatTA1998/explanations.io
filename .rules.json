@@ -2,7 +2,7 @@
   "netloc": true,
   "netlocCheck": false,
   "run": [
-    "node --test src/helpers/transcriptDocument.test.js src/helpers/transcriptStatus.test.js src/helpers/visitorEntry.test.js src/lib/NavSideDrawer/serverMenu.test.js src/lib/server/transcribeAudio.test.js src/lib/server/summarize.test.js"
+    "node --test src/helpers/transcriptDocument.test.js src/helpers/transcriptStatus.test.js src/helpers/visitorEntry.test.js src/lib/server/transcribeAudio.test.js src/lib/server/summarize.test.js"
   ],
   "forbid": [
     {

@@ -21,7 +21,7 @@
   import { getFirestoreDoc, updateFirestoreDoc } from '/src/helpers/crud.js'
   import {
     user, drawerWidth, classServerDoc, recentSearchedServerDoc,
-    blackboardWidth, videoPreviewWidth, videoCinemaWidth, isFullServerMode, sidebarFullscreen
+    blackboardWidth, isFullServerMode, sidebarFullscreen
   } from '/src/store.js'
   import { onMount } from 'svelte'
   import { doc, onSnapshot, getFirestore } from 'firebase/firestore'
@@ -54,16 +54,9 @@
 
   function computeDimensionsForBlackboardsAndVideos () {
     requestAnimationFrame(() => {
-      const boardWidth = getBoardWidth({
+      blackboardWidth.set(getBoardWidth({
         containerWidth: MainContent.offsetWidth,
         containerHeight: MainContent.offsetHeight
-      })
-      blackboardWidth.set(boardWidth)
-      videoPreviewWidth.set(boardWidth)
-      videoCinemaWidth.set(getBoardWidth({
-        containerWidth: window.innerWidth,
-        containerHeight: window.innerHeight,
-        pageInset: false
       }))
     })
   }

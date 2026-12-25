@@ -223,7 +223,7 @@
 
 <style>
   .room-page {
-    padding: 16px;
+    padding: 16px 0;
   }
 
   :global(.room-title input) {

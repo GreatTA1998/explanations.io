@@ -5,43 +5,23 @@
     </div>
 
     <div style="display: flex; flex-direction: column; gap: 4px;">
-      {#if isOwnProfile}
-        <input
-          class="profile-name-input" aria-label="Profile name" placeholder="Your name" maxlength="100" autocomplete="off"
-          bind:value={nameDraft} disabled={savingName}
-          on:blur={saveProfileName} on:keydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-        >
-      {:else}
-        <div style="font-size: var(--fs-l);">
-          {creatorDoc.name || ''}
-        </div>
-      {/if}
+      <input
+        style="font-size: var(--fs-l); width: 100%; border: none; background: transparent; padding: 0;"
+        aria-label="Profile name" placeholder="Your name" maxlength="100"
+        value={creatorDoc.name || ''} readonly={$user.uid !== profileUID}
+        on:change={saveProfileName} on:keydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+      >
 
       <div style="max-width: 60ch;">
         <TextAreaAutoResizing value={creatorDoc.bio || ''}/>
       </div>
-
-      <div style="display: flex; align-items: center; gap: 8px; padding: 12px 0px; flex-wrap: wrap;">
-        {#if teachingServers}
-          <button on:click={() => currentServerID = ''} 
-            class="ux-filter-chip" class:highlighted-chip={currentServerID === ''}
-          >
-            Recent videos
-          </button>  
-
-          {#each teachingServers as server (server.id)}
-            <button on:click={() => currentServerID = server.id} 
-              class="ux-filter-chip" class:highlighted-chip={currentServerID === server.id}
-            >
-              {server.name}
-            </button>
-          {/each}
-        {/if}
-      </div>
     </div>
-    
-    {#if creatorDoc.uid && !isOwnProfile}
-      <button class="subscribe-button" class:subscribed={isSubscribed} on:click={toggleSubscribe}>
+
+    {#if creatorDoc.uid && $user.uid !== profileUID}
+      <button
+        style="background: {isSubscribed ? 'rgb(230, 230, 230)' : '#5d0068'}; color: {isSubscribed ? 'black' : 'white'}; padding: 8px 20px; border-radius: 24px; font-weight: 500; height: fit-content;"
+        on:click={toggleSubscribe}
+      >
         {isSubscribed ? 'Subscribed' : 'Subscribe'}
       </button>
     {/if}
@@ -59,14 +39,14 @@
 
           {#if videoWidth}
             <GeneralizedVideoDisplay
-              {video} 
+              {video}
               {videoWidth}
               forceCommentsClosed={true}
               classID={quickGetClassIDFrom(video)}
               willDisplayCreatorCard={false}
             />
           {/if}
-        </div> 
+        </div>
       {/each}
     </div>
   {/if}
@@ -74,12 +54,12 @@
 
 <script>
   import { onMount } from 'svelte'
-  import { collection, collectionGroup, query, where, orderBy, limit, getFirestore, arrayUnion, arrayRemove } from "firebase/firestore"
+  import { collectionGroup, query, where, orderBy, limit, getFirestore, arrayUnion, arrayRemove } from "firebase/firestore"
   import { getFirestoreQuery, getFirestoreDoc, getFirestoreCollection, updateFirestoreDoc } from '/src/helpers/crud.js'
   import CreatorCircularAvatar from '$lib/DoodleVideo/CreatorCircularAvatar.svelte'
   import GeneralizedVideoDisplay from '$lib/DoodleVideo/GeneralizedVideoDisplay.svelte'
-  import { user } from '/src/store.js'
   import TextAreaAutoResizing from '$lib/Reusable/TextAreaAutoResizing.svelte'
+  import { user } from '/src/store.js'
 
   export let profileUID
 
@@ -89,22 +69,15 @@
   let allVideos = null
   let gridWidth = 0
   let creatorDoc = {} // AF {} is not a creator
-  let teachingServers = null
-  let currentServerID = ''
-  let nameDraft = ''
-  let savingName = false
 
-  $: isOwnProfile = !!$user.uid && $user.uid === profileUID
   $: isSubscribed = !!$user.uid && (creatorDoc.subscriberUIDs || []).includes($user.uid)
 
-  onMount(fetchCreatorAndServers)
+  onMount(async () => {
+    creatorDoc = await getFirestoreDoc(`/users/${profileUID}`)
+    await fetchMostRecentVideos()
+  })
 
   $: videoWidth = columnWidth(gridWidth)
-
-  $: {
-    if (currentServerID) fetchCreatorVideosFromServer(currentServerID)
-    else fetchMostRecentVideos()
-  }
 
   function columnWidth (w) {
     if (!w) return 0
@@ -117,47 +90,18 @@
     return classID
   }
 
-  async function fetchCreatorVideosFromServer (serverID) {
-    allVideos = []
-    const db = getFirestore()
-
-    const q = query(
-      collection(db, 'classes', serverID, 'blackboards'),
-      where('creatorUID', '==', profileUID),
-    )
-
-    const finalResult = await getFirestoreQuery(q)
-    const sorted = finalResult.sort((a, b) => new Date(b.date) - new Date(a.date))
-    allVideos = await withRoomNames(sorted)
-  }
-
-  async function fetchCreatorAndServers () {
-    const temp = await getFirestoreDoc(`/users/${profileUID}`)
-    creatorDoc = temp
-    nameDraft = temp.name || ''
-
-    // fetch servers
-    const temp2 = []
-    for (const serverID of creatorDoc.teachingServerIDs) {
-      const classDoc = await getFirestoreDoc(`/classes/${serverID}`)
-      temp2.push(classDoc)
-    }
-    teachingServers = temp2
-  }
-
   async function fetchMostRecentVideos () {
     const db = getFirestore()
 
     const museums = query(
-      collectionGroup(db, 'blackboards'), 
+      collectionGroup(db, 'blackboards'),
       where('creatorUID', '==', profileUID),
       orderBy('date', 'desc'),
       limit(15)
     )
-    
+
     const finalResult = await getFirestoreQuery(museums)
-    const sorted = finalResult.sort((a, b) => new Date(b.date) - new Date(a.date))
-    allVideos = await withRoomNames(sorted)
+    allVideos = await withRoomNames(finalResult.sort((a, b) => new Date(b.date) - new Date(a.date)))
   }
 
   // Boards usually have no description; their room (same id, or listing the board) has the name.
@@ -174,81 +118,26 @@
     })
   }
 
-  async function saveProfileName () {
-    const name = nameDraft.trim()
-    if (savingName || !isOwnProfile) return
-    if (!name || name === creatorDoc.name) { nameDraft = creatorDoc.name || ''; return }
-    savingName = true
-    try {
-      await updateFirestoreDoc(`users/${profileUID}`, { name })
-      creatorDoc = { ...creatorDoc, name }
-      nameDraft = name
-    } finally { savingName = false }
+  async function saveProfileName (e) {
+    const name = e.currentTarget.value.trim()
+    if (!name || name === creatorDoc.name) {
+      e.currentTarget.value = creatorDoc.name || ''
+      return
+    }
+    await updateFirestoreDoc(`users/${profileUID}`, { name })
+    creatorDoc = { ...creatorDoc, name }
   }
 
   async function toggleSubscribe () {
     if (!$user.uid) { alert('Sign in to subscribe'); return }
-    const subscriberUIDs = creatorDoc.subscriberUIDs || []
     await updateFirestoreDoc(`users/${profileUID}`, {
       subscriberUIDs: isSubscribed ? arrayRemove($user.uid) : arrayUnion($user.uid)
     })
-    creatorDoc = { ...creatorDoc, subscriberUIDs: isSubscribed
-      ? subscriberUIDs.filter((uid) => uid !== $user.uid)
-      : [...subscriberUIDs, $user.uid] }
+    creatorDoc = await getFirestoreDoc(`/users/${profileUID}`)
   }
 </script>
 
 <style>
-  .ux-filter-chip {
-    border-radius: 24px;
-    font-size: var(--fs-300);
-    padding: 6px 12px;
-    background-color: rgb(220, 220, 220);
-    color: rgb(49, 44, 70);
-  }
-
-  .highlighted-chip {
-    color: black;
-    font-weight: 600;
-    background-color: #F7C686;
-  }
-
-  .profile-name-input {
-    font-size: var(--fs-l);
-    font-family: inherit;
-    color: inherit;
-    border: 1px solid transparent;
-    border-radius: 6px;
-    padding: 0 4px;
-    margin-left: -4px;
-    background: transparent;
-    width: 100%;
-    box-sizing: border-box;
-  }
-
-  .profile-name-input:hover, .profile-name-input:focus {
-    border-color: rgba(0, 0, 0, 0.16);
-    outline: none;
-  }
-
-  .subscribe-button {
-    background: #5d0068;
-    color: white;
-    padding: 0 20px;
-    height: 40px;
-    border-radius: 24px;
-    border: none;
-    font-weight: 500;
-    font-size: 15px;
-    width: fit-content;
-    cursor: pointer;
-  }
-
-  .subscribe-button.subscribed {
-    background: rgb(230, 230, 230);
-    color: black;
-  }
-
   .video-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(336px, 1fr));
@@ -256,7 +145,7 @@
   }
 
   .youtube-video-title {
-    font-weight: 600; 
+    font-weight: 600;
     font-size: var(--fs-xs);
     width: 100%;
     margin-bottom: 0.2vw;

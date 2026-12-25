@@ -5,12 +5,20 @@
     </div>
 
     <div style="display: flex; flex-direction: column; gap: 4px;">
-      <div style="font-size: var(--fs-l);">
-        {creatorDoc.name || ''}
-      </div>
+      {#if isOwnProfile}
+        <input
+          class="profile-name-input" aria-label="Profile name" placeholder="Your name" maxlength="100" autocomplete="off"
+          bind:value={nameDraft} disabled={savingName}
+          on:blur={saveProfileName} on:keydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+        >
+      {:else}
+        <div style="font-size: var(--fs-l);">
+          {creatorDoc.name || ''}
+        </div>
+      {/if}
 
       <div style="max-width: 60ch;">
-        <TextAreaAutoResizing value={creatorDoc.bio}/>
+        <TextAreaAutoResizing value={creatorDoc.bio || ''}/>
       </div>
 
       <div style="display: flex; align-items: center; gap: 8px; padding: 12px 0px; flex-wrap: wrap;">
@@ -32,9 +40,11 @@
       </div>
     </div>
     
-    <ReusableSubscribeButton>
-      Subscribe & ask questions for $10/week
-    </ReusableSubscribeButton>
+    {#if creatorDoc.uid && !isOwnProfile}
+      <button class="subscribe-button" class:subscribed={isSubscribed} on:click={toggleSubscribe}>
+        {isSubscribed ? 'Subscribed' : 'Subscribe'}
+      </button>
+    {/if}
   </div>
 
   <div style="margin-top: 36px"></div>
@@ -44,7 +54,7 @@
       {#each allVideos as video (video.id)}
         <div>
           <div class="youtube-video-title limit-to-three-lines">
-            {video.description}
+            {video.description || video.roomName || ''}
           </div>
 
           {#if videoWidth}
@@ -64,13 +74,12 @@
 
 <script>
   import { onMount } from 'svelte'
-  import { collection, collectionGroup, query, where, orderBy, limit, getFirestore } from "firebase/firestore"
-  import { getFirestoreQuery } from '/src/helpers/crud.js'
+  import { collection, collectionGroup, query, where, orderBy, limit, getFirestore, arrayUnion, arrayRemove } from "firebase/firestore"
+  import { getFirestoreQuery, getFirestoreDoc, getFirestoreCollection, updateFirestoreDoc } from '/src/helpers/crud.js'
   import CreatorCircularAvatar from '$lib/DoodleVideo/CreatorCircularAvatar.svelte'
   import GeneralizedVideoDisplay from '$lib/DoodleVideo/GeneralizedVideoDisplay.svelte'
-  import ReusableSubscribeButton from '$lib/Reusable/ReusableSubscribeButton.svelte'
+  import { user } from '/src/store.js'
   import TextAreaAutoResizing from '$lib/Reusable/TextAreaAutoResizing.svelte'
-  import { getFirestoreDoc } from '/src/helpers/crud.js'
 
   export let profileUID
 
@@ -82,6 +91,11 @@
   let creatorDoc = {} // AF {} is not a creator
   let teachingServers = null
   let currentServerID = ''
+  let nameDraft = ''
+  let savingName = false
+
+  $: isOwnProfile = !!$user.uid && $user.uid === profileUID
+  $: isSubscribed = !!$user.uid && (creatorDoc.subscriberUIDs || []).includes($user.uid)
 
   onMount(fetchCreatorAndServers)
 
@@ -114,12 +128,13 @@
 
     const finalResult = await getFirestoreQuery(q)
     const sorted = finalResult.sort((a, b) => new Date(b.date) - new Date(a.date))
-    allVideos = sorted
+    allVideos = await withRoomNames(sorted)
   }
 
   async function fetchCreatorAndServers () {
     const temp = await getFirestoreDoc(`/users/${profileUID}`)
     creatorDoc = temp
+    nameDraft = temp.name || ''
 
     // fetch servers
     const temp2 = []
@@ -142,7 +157,44 @@
     
     const finalResult = await getFirestoreQuery(museums)
     const sorted = finalResult.sort((a, b) => new Date(b.date) - new Date(a.date))
-    allVideos = sorted
+    allVideos = await withRoomNames(sorted)
+  }
+
+  // Boards usually have no description; their room (same id, or listing the board) has the name.
+  async function withRoomNames (videos) {
+    const classIDs = [...new Set(videos.map(quickGetClassIDFrom))]
+    const roomsByClass = {}
+    await Promise.all(classIDs.map(async (classID) => {
+      roomsByClass[classID] = await getFirestoreCollection(`classes/${classID}/rooms`)
+    }))
+    return videos.map((video) => {
+      const rooms = roomsByClass[quickGetClassIDFrom(video)] || []
+      const room = rooms.find((room) => room.id === video.id || (room.blackboards || []).includes(video.id))
+      return { ...video, roomName: room?.name || '' }
+    })
+  }
+
+  async function saveProfileName () {
+    const name = nameDraft.trim()
+    if (savingName || !isOwnProfile) return
+    if (!name || name === creatorDoc.name) { nameDraft = creatorDoc.name || ''; return }
+    savingName = true
+    try {
+      await updateFirestoreDoc(`users/${profileUID}`, { name })
+      creatorDoc = { ...creatorDoc, name }
+      nameDraft = name
+    } finally { savingName = false }
+  }
+
+  async function toggleSubscribe () {
+    if (!$user.uid) { alert('Sign in to subscribe'); return }
+    const subscriberUIDs = creatorDoc.subscriberUIDs || []
+    await updateFirestoreDoc(`users/${profileUID}`, {
+      subscriberUIDs: isSubscribed ? arrayRemove($user.uid) : arrayUnion($user.uid)
+    })
+    creatorDoc = { ...creatorDoc, subscriberUIDs: isSubscribed
+      ? subscriberUIDs.filter((uid) => uid !== $user.uid)
+      : [...subscriberUIDs, $user.uid] }
   }
 </script>
 
@@ -159,6 +211,42 @@
     color: black;
     font-weight: 600;
     background-color: #F7C686;
+  }
+
+  .profile-name-input {
+    font-size: var(--fs-l);
+    font-family: inherit;
+    color: inherit;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 0 4px;
+    margin-left: -4px;
+    background: transparent;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .profile-name-input:hover, .profile-name-input:focus {
+    border-color: rgba(0, 0, 0, 0.16);
+    outline: none;
+  }
+
+  .subscribe-button {
+    background: #5d0068;
+    color: white;
+    padding: 0 20px;
+    height: 40px;
+    border-radius: 24px;
+    border: none;
+    font-weight: 500;
+    font-size: 15px;
+    width: fit-content;
+    cursor: pointer;
+  }
+
+  .subscribe-button.subscribed {
+    background: rgb(230, 230, 230);
+    color: black;
   }
 
   .video-grid {

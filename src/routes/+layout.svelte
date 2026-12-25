@@ -1,6 +1,6 @@
 <svelte:window on:keydown={restoreDrawerOnEscape} />
 
-<div style="--header-pad-left: {$sidebarFullscreen ? 68 : 20}px;">
+<div>
   {#if !$hasFetchedUser}
     <h4 style="margin-left: 16px; opacity: 70%; font-weight: 400">
       Fetching your info...

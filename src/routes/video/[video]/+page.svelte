@@ -1,4 +1,4 @@
-<div style="padding: {PAGE_PADDING}px; padding-top: {TOP_CLEARANCE}px;">
+<div style="padding-top: {TOP_CLEARANCE}px;">
   {#if ready && classID && blackboardID}
     {#key classID + ':' + blackboardID}
       <!--
@@ -26,8 +26,7 @@
   import { onMount } from 'svelte'
   import GeneralizedBlackboardVideoDisplay from '$lib/GeneralizedBlackboardVideoDisplay.svelte'
   import { getBoardWidth } from '/src/helpers/dimensions.js'
-  import { blackboardWidth, videoCinemaWidth, videoPreviewWidth } from '/src/store.js'
-  import { PAGE_PADDING } from '/src/helpers/CONSTANTS.js'
+  import { blackboardWidth } from '/src/store.js'
 
   export let data
 
@@ -42,15 +41,8 @@
 
   function measure () {
     const containerWidth = window.innerWidth
-    const containerHeight = window.innerHeight - TOP_CLEARANCE - PAGE_PADDING
-    const boardWidth = getBoardWidth({ containerWidth, containerHeight })
-    blackboardWidth.set(boardWidth)
-    videoPreviewWidth.set(boardWidth)
-    videoCinemaWidth.set(getBoardWidth({
-      containerWidth: window.innerWidth,
-      containerHeight: window.innerHeight,
-      pageInset: false
-    }))
+    const containerHeight = window.innerHeight - TOP_CLEARANCE
+    blackboardWidth.set(getBoardWidth({ containerWidth, containerHeight }))
   }
 
   onMount(() => {

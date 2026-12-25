@@ -9,8 +9,8 @@
   use:observeInset={{ videoWidth, isDrawerOpen }}
 >
   <div class="frame">
-    <div class="stage" style="width: {videoWidth ? videoWidth + 'px' : 'auto'};">
-      <slot name="video" />
+    <div class="stage" style="width: {stageWidth ? stageWidth + 'px' : 'auto'};">
+      <slot name="video" {stageWidth} />
     </div>
     <div class="panel">
       <slot name="comments-section" />
@@ -25,8 +25,15 @@
   export let isDrawerOpen = false
 
   const PANEL_WIDTH = 320
+  const SIDE_MIN_RATIO = 0.9
   let boardInset = 0
   let layoutMode = 'stack'
+  let containerWidth = 0
+
+  // Side by side: the video keeps its full size if it fits next to the panel,
+  // otherwise it gives up the sliver (≤10%) needed for the panel to dock beside it.
+  $: besideWidth = containerWidth - PANEL_WIDTH
+  $: stageWidth = layoutMode === 'side' && besideWidth > 0 ? Math.min(videoWidth, besideWidth) : videoWidth
 
   // Measure .measure width for layout mode + board top inset for overlay alignment.
   // Chromium does not resolve CSS var() inside @container conditions, so mode is JS-driven.
@@ -34,12 +41,11 @@
     const measure = () => {
       const { videoWidth: vw, isDrawerOpen: open } = params || {}
       const width = node.getBoundingClientRect().width
+      if (width !== containerWidth) containerWidth = width
       let nextMode = 'stack'
       if (open && vw > 0) {
-        const overlayMin = PANEL_WIDTH + (2 * vw) / 3
-        const sideMin = vw + PANEL_WIDTH
-        if (width >= sideMin) nextMode = 'side'
-        else if (width >= overlayMin) nextMode = 'overlay'
+        if (width - PANEL_WIDTH >= SIDE_MIN_RATIO * vw) nextMode = 'side'
+        else if (width >= PANEL_WIDTH + (2 * vw) / 3) nextMode = 'overlay'
       }
       if (nextMode !== layoutMode) layoutMode = nextMode
 
@@ -150,7 +156,7 @@
   /* Side-by-side: panel height tracks stage; scroll inside. */
   .measure.layout-side .frame {
     display: grid;
-    grid-template-columns: auto minmax(var(--panel-w), min(72ch, 1fr));
+    grid-template-columns: auto minmax(var(--panel-w), 1fr);
     width: 100%;
   }
 

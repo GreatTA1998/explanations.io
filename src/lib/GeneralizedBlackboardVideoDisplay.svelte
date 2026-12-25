@@ -6,7 +6,7 @@
   import LegacySingleSlideBlackboard from '$lib/Blackboard/LegacySingleSlide.svelte'
   import DoodleAnimationBoard from '$lib/DoodleAnimationBoard.svelte'
   import { isDoodleAnimation } from '/src/helpers/doodleAnimation.js'
-  import { blackboardWidth, videoPreviewWidth, user } from '/src/store.js'
+  import { blackboardWidth, user } from '/src/store.js'
   import { updateFirestoreDoc } from '/src/helpers/crud.js'
   import { createDebouncedFunction } from '/src/helpers/debounce.js'
 
@@ -29,12 +29,12 @@
   <ListenToDoc docPath={boardsDbPath + boardID} let:theDoc={boardDoc}>
     {#if !boardDoc}
         <!-- NOTE: we always assume the video dimensions, which causes a minor layout shift -->
-      <div style="width: {$videoPreviewWidth}px; height: {3/4 * $videoPreviewWidth}px;">
+      <div style="width: {$blackboardWidth}px; height: {3/4 * $blackboardWidth}px;">
       
       </div>
     {:else}
       <div style="margin-bottom: 12px; display: flex; flex-direction: column; row-gap: 12px;">
-        <div style="width: {boardDoc.audioDownloadURL ? $videoPreviewWidth : $blackboardWidth}px; margin-top: 0px; margin-bottom: 0px">
+        <div style="width: {$blackboardWidth}px; margin-top: 0px; margin-bottom: 0px">
           {#if !(!boardDoc.description && boardDoc.creatorUID && $user.uid !== boardDoc.creatorUID)}
             <TextAreaAutoResizing 
               value={boardDoc.description || ''} 
@@ -49,7 +49,7 @@
       {#if boardDoc.audioDownloadURL}
         <GeneralizedVideoDisplay
           video={boardDoc}
-          videoWidth={$videoPreviewWidth}
+          videoWidth={$blackboardWidth}
           showEditDeleteButtons={true}
           {classID}
         />

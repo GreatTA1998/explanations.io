@@ -131,7 +131,7 @@
 <style>
   .question-page {
     position: relative;
-    padding: 16px;
+    padding: 16px 0;
     overflow-y: auto;
   }
 

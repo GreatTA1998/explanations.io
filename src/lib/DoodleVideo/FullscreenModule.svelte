@@ -1,6 +1,6 @@
 <div class="player">
-  <DynamicLayout videoWidth={canvasWidth} isDrawerOpen={commentsOpen}>
-    <slot slot="video" {toggleComments} {commentsOpen} {canvasWidth} {canvasHeight}>
+  <DynamicLayout videoWidth={previewWidth} isDrawerOpen={commentsOpen} let:stageWidth={canvasWidth}>
+    <slot slot="video" {toggleComments} {commentsOpen} {canvasWidth} canvasHeight={canvasWidth * 3/4}>
     </slot>
 
     <div slot="comments-section">
@@ -18,9 +18,6 @@
   export let forceCommentsClosed = false
 
   let commentsOpen = forceCommentsClosed ? false : Boolean(boardDoc && boardDoc.isMultiboard)
-
-  $: canvasWidth = previewWidth
-  $: canvasHeight = canvasWidth * 3/4
 
   function toggleComments () {
     commentsOpen = !commentsOpen

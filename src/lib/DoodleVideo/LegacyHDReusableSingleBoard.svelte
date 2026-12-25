@@ -71,7 +71,7 @@
 <script>
   import LegacyHDSingleBoard from '$lib/DoodleVideo/LegacyHDSingleBoard.svelte'
   import FetchStrokes from '$lib/Renderless/FetchStrokes.svelte'
-  import { videoPreviewWidth, assumedCanvasWidth } from '../../store.js'
+  import { blackboardWidth, assumedCanvasWidth } from '../../store.js'
   import { lazyCallable } from '/src/helpers/actions.js'
   import Button, { Icon } from '@smui/button'
   import { user, adminUIDs } from '/src/store.js'
@@ -82,8 +82,8 @@
   export let autoFetchStrokes = true
   export let boardDoc
   export let boardDbPath = '' // 
-  export let canvasWidth = $videoPreviewWidth
-  export let canvasHeight = $videoPreviewWidth * 3/4
+  export let canvasWidth = $blackboardWidth
+  export let canvasHeight = $blackboardWidth * 3/4
 
   export let showEditDeleteButtons = true
 

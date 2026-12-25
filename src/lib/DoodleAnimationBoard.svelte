@@ -1,6 +1,6 @@
 <div class="doodle-animation-board">
   {#if isMultislide}
-    <div style="margin-bottom: 8px; width: {canvasWidth}px;">
+    <div class="header-inset" style="margin-bottom: 8px; width: {canvasWidth}px;">
       <MultiboardSlideChanger
         slideIDs={boardDoc.slideIDs}
         {idxOfFocusedSlide}

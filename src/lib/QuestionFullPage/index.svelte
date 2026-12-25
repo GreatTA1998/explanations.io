@@ -46,18 +46,18 @@
 
 {#if questionDoc.id}
   <div class="question-page">
-      <div class="question-inset question-container" style="display: flex; flex-direction: column; row-gap: 12px;">
+      <div class="question-inset header-inset question-container" style="display: flex; flex-direction: column; row-gap: 12px;">
         <input 
           value={questionDoc.title} 
           on:input={(e) => debouncedUpdateQuestionTitle(e)}
           readonly={$user.uid !== questionDoc.askerUID}
           placeholder="Title"
-          style="width: {$blackboardWidth}px;"
+          style="width: min({$blackboardWidth}px, 100%);"
           class="room-title question" 
         >
 
         {#if questionDoc.description || questionDoc.askerUID === $user.uid}
-          <div style="width: {$blackboardWidth}px; margin-top: 14px; margin-bottom: 0px">
+          <div style="width: min({$blackboardWidth}px, 100%); margin-top: 14px; margin-bottom: 0px">
             <TextAreaAutoResizing 
               value={questionDoc.description} 
               on:input={(e) => debouncedUpdateQuestionDescription({ detail: e.detail, path: questionDoc.path })}
@@ -91,7 +91,7 @@
         {/if}
       </div>
 
-      <div class="question-inset" style="display: flex; align-items: center; column-gap: 12px; margin: 24px 0px;">
+      <div class="question-inset header-inset" style="display: flex; align-items: center; column-gap: 12px; margin: 24px 0px;">
         <div style="border-bottom: 1px solid lightgrey; flex-grow: 3;"></div>
 
         <div class="question-metadata">

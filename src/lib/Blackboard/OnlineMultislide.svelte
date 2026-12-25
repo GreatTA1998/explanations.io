@@ -9,7 +9,7 @@
   }}
 />
 
-<div style="display: flex; align-items: end; width: {canvasWidth}px; column-gap: 20px;">
+<div class="header-inset" style="display: flex; align-items: end; width: {canvasWidth}px; column-gap: 20px;">
   <div id="multislide-record-button-wrapper-{boardDoc.id}">
     <!-- Elements portal here -->
   </div>

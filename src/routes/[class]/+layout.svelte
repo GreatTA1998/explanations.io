@@ -93,7 +93,7 @@
   #left-drawer {
     grid-area: sidebar; display: flex; flex-direction: column; min-height: 0; height: 100%;
     position: relative; z-index: 2; overflow: visible; background-color: var(--bg-off-white);
-    box-shadow: 4px 0 6px -2px rgba(0, 0, 0, 0.1);
+    border-right: 1px solid rgba(0, 0, 0, 0.12);
   }
   #main-content { grid-area: main; position: relative; z-index: 0; min-width: 0; }
 

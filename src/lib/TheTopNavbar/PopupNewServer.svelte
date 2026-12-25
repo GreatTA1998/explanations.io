@@ -104,7 +104,8 @@
         numOfSubscriptions: 0,
         numOfUnresolvedQuestions: 0,
         numOfResolvedQuestions: 0,
-        numOfCreators: 0
+        numOfCreators: 0,
+        lastActivityAt: new Date().toISOString()
       })
       await createRoomDoc(`classes/${newClassID}/`, newClassID)
       isPopupOpen = false

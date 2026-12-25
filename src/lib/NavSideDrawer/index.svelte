@@ -77,20 +77,38 @@
             {/if}
             {#if menuView === 'thumbnails'}
               <div class="server-grid">
-                {#each menuServers as server (server.id)}
+                {#each activeMenuServers as server (server.id)}
                   <CompactServerCard serverObj={server} on:pick={(e) => pickServer(e.detail)} />
                 {/each}
                 <button type="button" class="create-server" on:click={openCreateServer}>Create new server</button>
               </div>
+              {#if inactiveMenuServers.length}
+                <div class="inactive-label">Inactive · 1+ yr ({inactiveMenuServers.length})</div>
+                <div class="server-grid inactive-servers">
+                  {#each inactiveMenuServers as server (server.id)}
+                    <CompactServerCard serverObj={server} on:pick={(e) => pickServer(e.detail)} />
+                  {/each}
+                </div>
+              {/if}
             {:else}
               <div class="server-name-list">
-                {#each menuServers as server (server.id)}
+                {#each activeMenuServers as server (server.id)}
                   <button type="button" class="server-list-row" on:click={() => pickServer(server)}>
                     {server.name || 'Untitled server'}
                   </button>
                 {/each}
                 <button type="button" class="server-list-row create-server-row" on:click={openCreateServer}>Create new server</button>
               </div>
+              {#if inactiveMenuServers.length}
+                <div class="inactive-label">Inactive · 1+ yr ({inactiveMenuServers.length})</div>
+                <div class="server-name-list inactive-servers">
+                  {#each inactiveMenuServers as server (server.id)}
+                    <button type="button" class="server-list-row" on:click={() => pickServer(server)}>
+                      {server.name || 'Untitled server'}
+                    </button>
+                  {/each}
+                </div>
+              {/if}
             {/if}
           </div>
         </div>
@@ -186,7 +204,7 @@
   import { getAuth, signOut } from 'firebase/auth'
   import { collection, getDoc, doc, getFirestore, onSnapshot, orderBy, query } from 'firebase/firestore'
   import {
-    serversForMenu, recentServersForMenu, pushRecentVisitedServerID,
+    serversForMenu, recentServersForMenu, pushRecentVisitedServerID, splitInactiveServers,
     serverIsPublic, viewerCanTogglePrivacy
   } from './serverMenu.js'
   import { defaultRoomPathForServer, homepageServerPath, isBareServerPath } from '/src/helpers/visitorEntry.js'
@@ -218,6 +236,10 @@
   $: classID = $page.params.class
   $: roomID = $page.params.roomID
   $: menuServers = serversForMenu(allServers, searchVal, $user.uid)
+  // Search shows every match inline; otherwise servers idle for 1+ yr sit in a section at the bottom.
+  $: ({ active: activeMenuServers, inactive: inactiveMenuServers } = searchVal.trim()
+    ? { active: menuServers, inactive: [] }
+    : splitInactiveServers(menuServers))
   $: recentVisitedIDs = Array.isArray($user.recentVisitedServerIDs)
     ? $user.recentVisitedServerIDs
     : pushRecentVisitedServerID(
@@ -476,6 +498,11 @@
     text-transform: uppercase; color: rgb(120, 120, 120);
   }
   .recent-grid { padding-bottom: 4px; }
+  .inactive-label {
+    margin-top: 8px; padding: 8px 16px 6px; border-top: 1px solid rgba(0, 0, 0, 0.1);
+    font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: rgb(120, 120, 120);
+  }
+  .inactive-servers { opacity: 0.7; }
   .recent-list { columns: 1; padding-bottom: 2px; }
   .server-list::-webkit-scrollbar { display: none; width: 0; height: 0; }
   .server-grid { display: flex; flex-wrap: wrap; gap: 8px; }

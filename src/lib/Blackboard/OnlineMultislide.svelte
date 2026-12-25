@@ -336,7 +336,8 @@
       })
       }
       updateFirestoreDoc(`classes/${classID}`, {
-        numOfVideos: increment(1)
+        numOfVideos: increment(1),
+        lastActivityAt: new Date().toISOString()
       })
     })
 

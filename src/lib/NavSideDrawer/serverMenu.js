@@ -1,3 +1,5 @@
+import { SERVER_LAST_ACTIVITY } from './serverLastActivity.js'
+
 const FIRESTORE_ID = /^[A-Za-z0-9]{20}$/
 
 export const CARD_WIDTH = 240
@@ -73,4 +75,25 @@ export function recentServersForMenu (servers, recentIDs, viewerUID = '') {
     if (server && serverVisibleInMenu(server, viewerUID)) out.push(server)
   }
   return out
+}
+
+const INACTIVE_AFTER_MS = 365 * 24 * 60 * 60 * 1000
+
+/** Latest known activity (ms): the newer of `lastActivityAt` on the server doc and the 2026-12-25 snapshot. */
+export function serverLastActivityMs (server) {
+  const times = [Date.parse(server?.lastActivityAt), Date.parse(SERVER_LAST_ACTIVITY[server?.id])].filter(Number.isFinite)
+  return times.length ? Math.max(...times) : null
+}
+
+/** No recorded activity for over a year. Servers with no known activity date count as active. */
+export function isServerInactive (server, nowMs = Date.now()) {
+  const last = serverLastActivityMs(server)
+  return last != null && nowMs - last > INACTIVE_AFTER_MS
+}
+
+/** Split an already-sorted menu list, keeping each group's order. */
+export function splitInactiveServers (servers, nowMs = Date.now()) {
+  const active = [], inactive = []
+  for (const s of servers || []) (isServerInactive(s, nowMs) ? inactive : active).push(s)
+  return { active, inactive }
 }

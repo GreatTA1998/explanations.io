@@ -1,6 +1,6 @@
 <div style="z-index: 0; position: relative;">
   {#if showSlideChanger}
-    <div style="margin-bottom: 1px; display: flex; align-items: center; width: {canvasWidth}px; flex-wrap: wrap; row-gap: 2px;">
+    <div class="header-inset" style="margin-bottom: 1px; display: flex; align-items: center; width: {canvasWidth}px; flex-wrap: wrap; row-gap: 2px;">
       <slot />
       <MultiboardSlideChanger on:click={(e) => idxOfFocusedSlide = e.detail.newIdx}
         slideIDs={boardDoc.slideIDs}

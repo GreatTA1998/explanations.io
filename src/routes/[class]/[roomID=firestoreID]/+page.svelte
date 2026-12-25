@@ -1,11 +1,11 @@
 {#if roomDoc}
 	<div class="room-page">
-    <div class="room-inset">
+    <div class="room-inset header-inset">
       <Textfield 
         disabled={hasQuestionMark(roomDoc.name) && roomDoc.askerUID && $user.uid !== roomDoc.askerUID && $user.uid !== 'xC05mXTCFIRxLnyxfKnxY7oNBPi2'}
         value={roomDoc.name} on:input={(e) => updateRoomName(e)}
         class="room-title" 
-        style={`width: ${$blackboardWidth}px;`}
+        style={`width: min(${$blackboardWidth}px, 100%);`}
       >
         <HelperText slot="helper" persistent>
           {#if roomDoc.askerName && roomDoc.askerUID && roomDoc.date} 

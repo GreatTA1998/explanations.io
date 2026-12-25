@@ -33,8 +33,8 @@
       
       </div>
     {:else}
-      <div style="margin-bottom: 12px; display: flex; flex-direction: column; row-gap: 12px;">
-        <div style="width: {$blackboardWidth}px; margin-top: 0px; margin-bottom: 0px">
+      <div class="header-inset" style="margin-bottom: 12px; display: flex; flex-direction: column; row-gap: 12px;">
+        <div style="width: min({$blackboardWidth}px, 100%); margin-top: 0px; margin-bottom: 0px">
           {#if !(!boardDoc.description && boardDoc.creatorUID && $user.uid !== boardDoc.creatorUID)}
             <TextAreaAutoResizing 
               value={boardDoc.description || ''} 
